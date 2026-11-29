@@ -15,6 +15,7 @@ TARGETS = [
     "lens-pc/static",
     "space-manager/static",
     "daily/static",
+    "party/static",
     "beam-android/app/src/main/assets",
 ]
 

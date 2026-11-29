@@ -47,8 +47,9 @@ def _public(host):
         return False
     for info in infos:
         ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved
-                or ip.is_unspecified or (ip.version == 6 and ip.ipv4_mapped and not ip.ipv4_mapped.is_global)):
+        # not is_global also covers 100.64.0.0/10, the Tailscale range: other devices on the tailnet
+        if (not ip.is_global or ip.is_multicast or ip.is_reserved
+                or (ip.version == 6 and ip.ipv4_mapped and not ip.ipv4_mapped.is_global)):
             return False
     return True
 

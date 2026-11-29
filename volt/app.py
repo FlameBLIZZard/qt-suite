@@ -4,7 +4,7 @@ Engines: yt-dlp (video/audio, 1800+ sites) -> gallery-dl (image posts/galleries)
 Run:  python app.py   ->  opens http://127.0.0.1:7777
 """
 import os, sys, re, json, time, uuid, copy, shutil, socket, threading, subprocess, webbrowser
-import urllib.request, urllib.parse
+import urllib.request, urllib.parse, urllib.error, ipaddress
 from flask import Flask, request, jsonify, send_file, send_from_directory, abort
 
 try:
@@ -82,9 +82,22 @@ def log_crash(e):
     return jsonify(error="VOLT hit a snag: " + str(e)[:200]), 500
 
 
+@app.after_request
+def no_framing(resp):
+    resp.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return resp
+
+
 @app.before_request
 def only_local():
     if request.host not in ALLOWED_HOSTS:
+        abort(403)
+    # another web site driving VOLT from the user's browser (CSRF, or an <img> poking /api/thumb)
+    origin = request.headers.get("Origin")
+    if origin is not None and urllib.parse.urlsplit(origin).netloc.lower() not in ALLOWED_HOSTS:
+        abort(403)
+    if request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site") and request.headers.get("Sec-Fetch-Mode") != "navigate":
         abort(403)
     if request.method == "POST" and request.path.startswith("/api/") and not request.is_json:
         abort(415)
@@ -261,7 +274,7 @@ def gdl_probe(url):
     if not GDL:
         return None
     try:
-        r = subprocess.run(gdl_cmd("-g", "--range", "1-500", url), capture_output=True, text=True,
+        r = subprocess.run(gdl_cmd("-g", "--range", "1-500", "--", url), capture_output=True, text=True,
                            timeout=60, creationflags=NOWIN, encoding="utf-8", errors="replace")
     except Exception:
         return None
@@ -558,6 +571,10 @@ def download():
     d = request.json or {}
     if not d.get("url"):
         return jsonify(error="No link to download."), 400
+    url, bad = normalize_url(str(d["url"]))   # only web links; never something gallery-dl reads as an option
+    if bad or url.startswith("-") or any(c in url for c in "\r\n\t "):
+        return jsonify(error=bad or "That doesn't look like a link."), 400
+    d["url"] = url
     for k in ("start", "end"):
         if d.get(k) not in (None, ""):
             t = parse_time(d[k])
@@ -927,7 +944,7 @@ def run_gallery(jid, d):
     target = dl_dir() if single else os.path.join(dl_dir(), "Gallery", re.sub(r'[\\/:*?"<>|]+', "_", (d.get("title") or "gallery"))[:80])
     os.makedirs(target, exist_ok=True)
     total = d.get("count") or 0
-    proc = subprocess.Popen(gdl_cmd("-D", target, d["url"]), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    proc = subprocess.Popen(gdl_cmd("-D", target, "--", d["url"]), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
     JOBS[jid]["_proc"] = proc
     n = 0
@@ -996,8 +1013,22 @@ def run_direct(jid, d):
                         speed=human(sp) + "/s", eta=int((tot - done) / sp) if tot and sp else None, bps=sp,
                         downloaded=human(done), total=human(tot))
     os.replace(part, fp)
+    mark_from_web(fp, url)
     set_job(jid, _part=None)
     finish(jid, fp)
+
+
+def mark_from_web(fp, url):
+    """Tag a downloaded file the way browsers do (Mark of the Web), so Windows SmartScreen and
+    Office still warn before running something that came from the internet."""
+    if not sys.platform.startswith("win") or not fp:
+        return
+    try:
+        host = urllib.parse.urlsplit(url)
+        with open(fp + ":Zone.Identifier", "w", encoding="ascii", errors="ignore") as f:
+            f.write(f"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={host.scheme}://{host.hostname or ''}/\r\n")
+    except OSError:
+        pass
 
 
 def public(j):
@@ -1013,19 +1044,50 @@ def public(j):
 
 THUMBS = {}   # url -> (ctype, bytes); small LRU so lists don't refetch
 
+
+def public_url(u):
+    """True when every address the link's host resolves to is on the public internet. Previews are
+    fetched by the PC, so without this a link could make VOLT read the PC's own local tools or the LAN."""
+    pu = urllib.parse.urlparse(u)
+    if pu.scheme.lower() not in ("http", "https") or not pu.hostname:
+        return False
+    try:
+        infos = socket.getaddrinfo(pu.hostname, pu.port or (443 if pu.scheme.lower() == "https" else 80))
+    except (OSError, UnicodeError, ValueError):
+        return False
+    for info in infos:
+        try:
+            if not ipaddress.ip_address(info[4][0].split("%")[0]).is_global:
+                return False
+        except ValueError:
+            return False
+    return bool(infos)
+
+
+class _PublicRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+        if not public_url(newurl):
+            raise urllib.error.URLError("redirect to a private address")
+        return super().redirect_request(req, fp, code, msg, hdrs, newurl)
+
+
+PUBLIC_OPENER = urllib.request.build_opener(_PublicRedirects)
+
 @app.route("/api/thumb")
 def thumb():
     """Fetch preview images server-side: many CDNs block hot-linking from other pages."""
     u = request.args.get("u", "")
     if not re.match(r"^https?://", u, re.I):
         abort(400)
+    if u not in THUMBS and not public_url(u):
+        abort(403)
     if u in THUMBS:
         ct, data = THUMBS[u]
     else:
         ref = request.args.get("ref") or u
         try:
             req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0", "Referer": ref})
-            with urllib.request.urlopen(req, timeout=12) as r:
+            with PUBLIC_OPENER.open(req, timeout=12) as r:
                 ct = r.headers.get("Content-Type", "").split(";")[0]
                 if not ct.startswith("image/"):
                     abort(415)

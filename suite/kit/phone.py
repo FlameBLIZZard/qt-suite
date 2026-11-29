@@ -7,6 +7,7 @@ allow the camera, mic and location. Three kinds of visitor:
   * share links    https://<pc>:7804/s/<token>    one file, expires (Temporary share links)
 """
 import http.cookies
+import ipaddress
 import json
 import mimetypes
 import os
@@ -30,6 +31,7 @@ ROUTES = {}         # (method, path) -> fn(req) -> (code, body, ctype?)
 PARTY_ROUTES = {}   # same, for guests with a room code
 PUBLIC = {}         # path prefix -> fn(req)  (share links)
 _state = {"srv": None, "err": "", "seen": {}}
+_FAILS = {}   # ip -> times of wrong keys
 
 
 def route(method, path, party=False):
@@ -140,6 +142,15 @@ class Req:
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "QTPhone"
+    timeout = 60   # a phone that connects and goes quiet doesn't hold a thread forever
+
+    def setup(self):
+        # TLS handshake here, in this connection's own thread: done in accept() it let one silent
+        # client stall the whole phone link
+        if isinstance(self.request, ssl.SSLSocket):
+            self.request.settimeout(15)
+            self.request.do_handshake()
+        super().setup()
 
     def log_message(self, *a):
         pass
@@ -161,11 +172,27 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _authed(self, query):
-        key = cfg()["key"]
-        if (query.get("k") or [""])[0] == key:
+        ip, now = self.client_address[0], time.time()
+        fails = [t for t in _FAILS.get(ip, ()) if now - t < 600]
+        _FAILS[ip] = fails
+        if len(fails) >= 30:   # someone on the network is guessing keys
+            return False
+        key = cfg()["key"].encode()
+        same = lambda v: secrets.compare_digest((v or "").encode("utf-8", "replace"), key)
+        offered = (query.get("k") or [""])[0]
+        if offered and same(offered):
             return True
-        c = http.cookies.SimpleCookie(self.headers.get("Cookie", ""))
-        return "qtk" in c and secrets.compare_digest(c["qtk"].value, key)
+        try:
+            c = http.cookies.SimpleCookie(self.headers.get("Cookie", ""))
+        except http.cookies.CookieError:
+            c = {}
+        if "qtk" in c and same(c["qtk"].value):
+            return True
+        if offered or "qtk" in c:
+            _FAILS.setdefault(ip, []).append(now)
+            if len(_FAILS) > 5000:
+                _FAILS.clear()
+        return False
 
     def _page(self, name, set_cookie=False):
         p = os.path.join(PAGES, os.path.basename(name))
@@ -179,11 +206,19 @@ class H(BaseHTTPRequestHandler):
         self._out(200, data, mimetypes.guess_type(p)[0] or "application/octet-stream", hdr)
 
     def _handle(self, method):
+        try:   # home network, Tailscale and USB only, never the open internet
+            if ipaddress.ip_address(self.client_address[0].split("%")[0]).is_global:
+                return self._out(403, {"error": "local network only"})
+        except ValueError:
+            return self._out(403, {"error": "bad address"})
         u = urllib.parse.urlparse(self.path)
         path, query = u.path, urllib.parse.parse_qs(u.query)
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(min(n, 8 << 20)) if n else b""
         req = Req(self, path, query, body)
+        origin = self.headers.get("Origin")
+        if method == "POST" and origin and urllib.parse.urlparse(origin).netloc.lower() != (self.headers.get("Host") or "").lower():
+            return self._out(403, {"error": "cross-site"})
         for pre, fn in PUBLIC.items():
             if path.startswith(pre):
                 return fn(req)
@@ -273,7 +308,7 @@ def start():
         srv = Srv(("0.0.0.0", PORT), H)
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(CERT, KEY)
-        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True, do_handshake_on_connect=False)
     except OSError as e:
         _state["err"] = f"port {PORT} busy: {e}"
         return False

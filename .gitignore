@@ -15,3 +15,4 @@ suite/defaults/QTOpen.exe
 *.jks
 .env
 packaging/private-words.txt
+packaging/private-export.json

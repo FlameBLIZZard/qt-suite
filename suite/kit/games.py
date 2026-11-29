@@ -20,7 +20,8 @@ LP = "http://127.0.0.1:7790"
 
 def _lp(path, body=None, timeout=6):
     req = urllib.request.Request(LP + path, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Content-Type": "application/json", "Origin": LP}, method="POST" if body is not None else "GET")
+                                 headers={"Content-Type": "application/json", "Origin": LP, "X-Launchpad": "1"},   # Launchpad refuses POSTs without it
+                                 method="POST" if body is not None else "GET")
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
 
@@ -200,9 +201,9 @@ def install_presentmon():
         rel = _gh_latest("GameTechDev/PresentMon")
         asset = next(a for a in rel["assets"] if re.search(r"PresentMon.*x64\.exe$", a["name"], re.I) and "service" not in a["name"].lower())
         os.makedirs(PM_DIR, exist_ok=True)
-        req = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "QT-Suite"})
-        with urllib.request.urlopen(req, timeout=120) as r, open(os.path.join(PM_DIR, asset["name"]), "wb") as f:
-            f.write(r.read())
+        data = common.release_download("GameTechDev/PresentMon", asset)
+        with open(os.path.join(PM_DIR, os.path.basename(asset["name"])), "wb") as f:
+            f.write(data)
     except Exception as e:
         PMSTATE["busy"] = "failed: " + str(e)[:120]
         return
