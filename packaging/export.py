@@ -29,7 +29,7 @@ TOOLS = {
     "lens-pc": ["tests", "*.mp4", "start.bat", "make-shortcut.bat", "data"],
     "soundboard": ["config.json", "sounds/*", "CHANGES.txt", "run.bat", "requirements.txt"],
     "remote": ["tests", "start.bat"],
-    "party": ["tests", "start.bat", "README.md"],
+    "party": ["tests", "start.bat"],
     "space-manager": ["tests", "README.md", "SpaceCore.ps1", "SpaceManager.ps1", "Space Manager (classic).bat", "start.bat", "make-shortcut.bat"],
 }
 # single built files from tools that live in their own repos
