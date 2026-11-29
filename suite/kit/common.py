@@ -140,3 +140,19 @@ def human(n):
         if n < 1024 or u == "TB":
             return f"{n:.0f} {u}" if u == "B" else f"{n:.1f} {u}"
         n /= 1024
+
+def release_download(repo, asset, timeout=120):
+    """Bytes of a GitHub release asset, refusing anything that isn't from that repo's releases or whose
+    SHA-256 doesn't match the digest GitHub lists for it (a swapped or damaged download never runs)."""
+    import hashlib
+    import urllib.request
+    url = asset.get("browser_download_url") or asset.get("url") or ""
+    if not url.lower().startswith(f"https://github.com/{repo}/releases/download/".lower()):
+        raise ValueError("that download isn't from " + repo + "'s releases")
+    req = urllib.request.Request(url, headers={"User-Agent": "QT-Suite"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = r.read()
+    want = str(asset.get("digest") or "")
+    if want.startswith("sha256:") and hashlib.sha256(data).hexdigest() != want[7:].lower():
+        raise ValueError("the download didn't match its checksum, so it was thrown away")
+    return data

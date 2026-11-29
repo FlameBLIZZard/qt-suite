@@ -43,8 +43,8 @@ PATCHES = {
     "launcher/static/app.js": [(re.compile(r"'Good evening'\}, [A-Z][a-z]+`"), "'Good evening'}`")],   # a greeting with a first name in it
 }
 
-LEAKS = [r"C:\\\\?Users\\\\?(?!Public\b|Default\b)[A-Za-z0-9_.-]+\\", r"DESKTOP-[A-Z0-9]{5,}",
-         r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+\b",      # a Tailscale address
+LEAKS = [r"C:\\\\?Users\\\\?(?!Public\b|Default\b|you\b|YourName\b)[A-Za-z0-9_.-]+\\", r"DESKTOP-[A-Z0-9]{5,}",
+         r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.(?!0\.0\b)\d+\.\d+\b",  # a Tailscale address (not the range itself)
          r"\d{9,10}:[A-Za-z0-9_-]{30,}",                                 # a Telegram bot token
          r"gh[pousr]_[A-Za-z0-9]{30,}", r"github_pat_\w{20,}", r"AKIA[0-9A-Z]{16}", r"-----BEGIN [A-Z ]*PRIVATE KEY",
          r"[A-Za-z0-9._%+-]+@(?:gmail|outlook|hotmail|yahoo)\.com", r"claude", r"anthropic"]

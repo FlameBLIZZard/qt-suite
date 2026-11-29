@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16141a">
+<title>QT Party</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/qt.css">
+<script src="/static/qt-bridge.js" defer></script>
+<link rel="stylesheet" href="/static/party.css">
+<link rel="stylesheet" href="/static/tv.css">
+</head>
+<body class="qt qt-dots tv" data-tool="party">
+<header class="bar">
+  <div class="logo" aria-label="QT Party">
+    <svg viewBox="0 0 100 100" class="mark"><rect x="10" y="10" width="86" height="86" rx="22" fill="#000"/><rect x="4" y="4" width="86" height="86" rx="22" fill="var(--qt-accent)" stroke="#000" stroke-width="5"/><g fill="#16141a"><circle cx="34" cy="40" r="8"/><circle cx="60" cy="40" r="8"/></g><path d="M28 58q19 18 38 0" fill="none" stroke="#16141a" stroke-width="8" stroke-linecap="round"/></svg>
+    <b class="qt-display">QT <span>Party</span></b>
+  </div>
+  <div class="bar-mid" id="barMid"></div>
+  <div class="bar-r">
+    <span class="code-chip" id="codeChip" title="Room code">----</span>
+    <button class="qt-btn icon" id="mute" title="Sound on/off (M)" aria-label="Sound on/off"></button>
+    <button class="qt-btn icon" id="full" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+</header>
+<main id="stage" class="stage"></main>
+<aside id="side" class="side" aria-label="Scores"></aside>
+<div id="conn" class="conn" hidden>Reconnecting…</div>
+<script src="/static/qrcode.js"></script>
+<script src="/static/common.js"></script>
+<script src="/static/tv-games.js"></script>
+<script src="/static/tv.js"></script>
+</body>
+</html>
