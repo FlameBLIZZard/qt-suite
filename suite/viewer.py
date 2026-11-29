@@ -347,7 +347,11 @@ def post(p, body):
 
 def _safe_headers(path):
     h = {"Accept-Ranges": "bytes", "Cache-Control": "private, max-age=60", "X-Content-Type-Options": "nosniff"}
-    if os.path.splitext(path)[1].lower() in SANDBOX:
+    ctype = mimetypes.guess_type(path)[0] or ""
+    # anything a browser might run as a page (.shtml, .xht, .xsl, .rdf... not only .html/.svg) stays sandboxed;
+    # PDFs are left out because Chrome won't show a PDF inside a sandbox
+    if os.path.splitext(path)[1].lower() in SANDBOX or (ctype != "application/pdf" and not ctype.startswith(("image/", "video/", "audio/", "font/"))) \
+            or ctype == "image/svg+xml":
         h["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src *"
     return h
 

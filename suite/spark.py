@@ -284,8 +284,17 @@ def extract(path, limit_bytes=4 << 30, limit_files=50000):
                 return 400, {"ok": False, "msg": "That one is too big to unpack here. Use Burrow."}
             os.makedirs(dest)
             root = os.path.realpath(dest)
+            zone = None
+            if os.name == "nt":   # a zip from the internet passes its Mark of the Web on, like Explorer does
+                try:
+                    with open(path + ":Zone.Identifier", "rb") as zf:
+                        zone = zf.read(4096)
+                except OSError:
+                    pass
             n = 0
             for i in infos:
+                if ":" in i.filename:
+                    continue   # a drive path or a hidden NTFS stream (name:stream)
                 name = i.filename.replace("/", os.sep).lstrip("\\/")
                 out = os.path.realpath(os.path.join(dest, name))
                 if not out.startswith(root + os.sep) and out != root:
@@ -300,6 +309,12 @@ def extract(path, limit_bytes=4 << 30, limit_files=50000):
                         if not b:
                             break
                         dst.write(b)
+                if zone:
+                    try:
+                        with open(out + ":Zone.Identifier", "wb") as zf:
+                            zf.write(zone)
+                    except OSError:
+                        pass
                 n += 1
     except (OSError, zipfile.BadZipFile, RuntimeError) as e:
         return 500, {"ok": False, "msg": "Unpacking stopped: " + str(e)[:160], "dir": dest if os.path.isdir(dest) else None}

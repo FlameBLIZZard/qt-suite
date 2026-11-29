@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import threading
 import time
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -200,6 +201,8 @@ def _plugs(q):
 @kit.hub_post("/api/kit/plugins")
 def _plugs_set(b):
     t = common.load("plugtrust", {"trusted": []})
+    if b.get("op") == "trust" and not _plug_name_ok(b.get("id")):
+        return 400, {"ok": False, "msg": "no such plugin"}
     if b.get("op") == "trust":
         if b.get("on"):
             t["trusted"] = sorted(set(t["trusted"] + [b.get("id")]))
@@ -227,7 +230,15 @@ def plugin_file(h, path):
         kit._send(h, 200, f.read(), mimetypes.guess_type(full)[0] or "application/octet-stream")
 
 
+def _plug_name_ok(name):
+    """A plugin id is one folder name inside the plugins folder, never a path to somewhere else."""
+    return isinstance(name, str) and bool(re.fullmatch(r"[A-Za-z0-9 _.-]{1,64}", name)) and name.strip(". ") == name \
+        and os.path.isdir(os.path.join(PLUG_DIR, name))
+
+
 def plugin_api(name, sub, body):
+    if not _plug_name_ok(name):
+        return 404, {"ok": False}
     if name not in common.load("plugtrust", {"trusted": []})["trusted"]:
         return 403, {"ok": False, "msg": "Trust this plugin in Toolkit > Plugins first"}
     py = os.path.join(PLUG_DIR, name, "plugin.py")
@@ -278,7 +289,7 @@ def check_updates():
             if asset_re:
                 a = next((a for a in rel.get("assets", []) if re.search(asset_re, a["name"], re.I)), None)
                 if a:
-                    it["asset"] = {"name": a["name"], "url": a["browser_download_url"], "size": a["size"]}
+                    it["asset"] = {"name": a["name"], "url": a["browser_download_url"], "size": a["size"], "digest": a.get("digest")}
         except urllib.error.HTTPError as e:
             it["err"] = "no releases yet" if e.code == 404 else str(e)
         except Exception as e:
@@ -338,10 +349,10 @@ def _upd_post(b):
         def go():
             UPD["busy"] = "downloading " + it["asset"]["name"]
             try:
-                dest = os.path.join(common.HOME, "Downloads", it["asset"]["name"])
-                req = urllib.request.Request(it["asset"]["url"], headers={"User-Agent": "QT-Suite"})
-                with urllib.request.urlopen(req, timeout=300) as r, open(dest + ".part", "wb") as f:
-                    shutil.copyfileobj(r, f)
+                dest = os.path.join(common.HOME, "Downloads", os.path.basename(it["asset"]["name"]))
+                data = common.release_download("FlameBLIZZard/qt-suite", it["asset"], timeout=300)
+                with open(dest + ".part", "wb") as f:
+                    f.write(data)
                 os.replace(dest + ".part", dest)
                 UPD["busy"] = ""
                 os.startfile(dest)   # the installer closes the hub itself and asks before replacing anything
@@ -434,7 +445,7 @@ def shares():
 def _share_file(req):
     tok = req.path[3:].split("/")[0]
     s = shares()
-    it = next((i for i in s["items"] if secrets.compare_digest(i["token"], tok or "-")), None)
+    it = next((i for i in s["items"] if secrets.compare_digest(i["token"].encode(), (tok or "-").encode("utf-8", "replace"))), None)
     h = req.h
     if not it or not os.path.isfile(it["file"]):
         return h._out(404, "<h1 style='font-family:sans-serif'>This link has expired.</h1>", "text/html")
@@ -442,10 +453,11 @@ def _share_file(req):
         it["count"] += 1
         common.save("shares", s)
         size = os.path.getsize(it["file"])
-        name = it["name"].replace('"', "")
+        name = "".join(c for c in it["name"] if c not in '"\\' and ord(c) >= 32)
+        ascii_name = name.encode("ascii", "replace").decode().replace("?", "_") or "file"
         h.send_response(200)
         h.send_header("Content-Type", "application/octet-stream")
-        h.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        h.send_header("Content-Disposition", f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{urllib.parse.quote(name)}")
         h.send_header("Content-Length", str(size))
         h.end_headers()
         with open(it["file"], "rb") as f:

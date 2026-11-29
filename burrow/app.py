@@ -315,7 +315,19 @@ def zip_job(paths, dest_zip, j):
     j["ts"] = time.time()
 
 
+def zone_of(path):
+    """The Mark of the Web on a downloaded file (its Zone.Identifier stream), or None."""
+    if os.name != "nt":
+        return None
+    try:
+        with open(path + ":Zone.Identifier", "rb") as f:
+            return f.read(4096)
+    except OSError:
+        return None
+
+
 def unzip_job(src, dest, j):
+    zone = zone_of(src)   # a zip from the internet passes its mark on to what comes out of it, like Explorer does
     try:
         with zipfile.ZipFile(src) as z:
             infos = z.infolist()
@@ -324,6 +336,8 @@ def unzip_job(src, dest, j):
             for i in infos:
                 if j["cancel"]:
                     raise Cancelled
+                if ":" in i.filename:
+                    continue  # C:\... or a hidden NTFS stream (name:stream), never a plain file in the folder
                 target = os.path.abspath(os.path.join(dest, i.filename))
                 if not is_inside(target, dest):
                     continue  # zip-slip guard
@@ -334,6 +348,12 @@ def unzip_job(src, dest, j):
                 j["current"] = os.path.basename(i.filename)
                 with z.open(i) as fi, open(target, "xb") as fo:
                     shutil.copyfileobj(fi, fo, 1 << 20)
+                if zone:
+                    try:
+                        with open(target + ":Zone.Identifier", "wb") as zf:
+                            zf.write(zone)
+                    except OSError:
+                        pass
                 j["done"] += i.file_size
         j["state"], j["result"] = "done", [dest]
         UNDO.append({"label": "Extract", "steps": [("trash", dest)]})
@@ -687,6 +707,7 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -842,6 +863,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
@@ -909,6 +931,11 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Cache-Control", "private, max-age=60")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if ctype != "application/pdf" and not ctype.startswith(("video/", "audio/", "font/")) and (
+                not ctype.startswith("image/") or ctype == "image/svg+xml"):
+            # a downloaded .html/.svg opened from here must not run its scripts with Burrow's powers
+            self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *")
         if code == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         if q.get("dl") == "1":

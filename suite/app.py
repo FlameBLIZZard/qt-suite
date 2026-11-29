@@ -46,6 +46,9 @@ TOOLS = [
     {"id": "launchpad", "name": "Launchpad", "kind": "web", "port": 7790, "tag": "Game hub",
      "blurb": "Every game on this PC in one place, with playtime stats.",
      "dir": "launcher", "cmd": [PYW, "app.py", "--no-window"]},
+    {"id": "party", "name": "Party", "kind": "web", "port": 7866, "tag": "Couch games",
+     "blurb": "Party games on the big screen with phones as controllers: draw, fib and zap. Solo, duo or up to 8.",
+     "dir": "party", "cmd": [PYW, "app.py", "--no-window"]},
     {"id": "volt", "name": "VOLT", "kind": "web", "port": 7777, "tag": "Downloader",
      "blurb": "Grab video, audio and images from links.",
      "dir": "volt", "cmd": [VOLT_PY, "app.py", "--no-browser"],
@@ -238,6 +241,7 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
         self.end_headers()

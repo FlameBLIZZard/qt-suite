@@ -6,6 +6,7 @@ Runs a small HTTP server inside the Soundboard process on port 7791.
 Every change is handed to the Tk thread through a queue, so the engine and the
 classic window stay in sync and nothing touches Tk from a server thread.
 """
+import ipaddress
 import json
 import mimetypes
 import os
@@ -290,6 +291,7 @@ class Web:
 
         class H(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
+            timeout = 60   # silent connections from the LAN don't pile up threads
 
             def log_message(self, *a):
                 pass
@@ -298,11 +300,18 @@ class Web:
                 return self.client_address[0] in ("127.0.0.1", "::1")
 
             def authed(self, q):
+                try:   # home network and Tailscale only, never the open internet
+                    if ipaddress.ip_address(self.client_address[0].split("%")[0]).is_global:
+                        return False
+                except ValueError:
+                    return False
                 if self.local():
                     return self.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost")
                 k = (q.get("k") or [""])[0]
                 ck = self.headers.get("Cookie", "")
-                return secrets.compare_digest(k, web.key) or f"sbkey={web.key}" in ck
+                want = web.key.encode()
+                return secrets.compare_digest(k.encode(), want) or any(
+                    secrets.compare_digest(c.strip().encode(), b"sbkey=" + want) for c in ck.split(";"))
 
             def send(self, code, body, ctype="application/json", extra=None):
                 if isinstance(body, (dict, list)):
@@ -313,6 +322,7 @@ class Web:
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
                 for k, v in (extra or {}).items():
                     self.send_header(k, v)
                 self.end_headers()
@@ -345,7 +355,7 @@ class Web:
                         return self.send(200, f.read(), ctype)
                 name = "index.html" if u.path in ("/", "/index.html") else u.path.lstrip("/")
                 full = os.path.normpath(os.path.join(STATIC, name))
-                if not full.startswith(STATIC) or not os.path.isfile(full):
+                if not full.startswith(STATIC + os.sep) or not os.path.isfile(full):
                     return self.send(404, {"error": "not found"})
                 ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
                 if ctype.startswith("text/") or ctype.endswith("javascript"):
@@ -353,7 +363,7 @@ class Web:
                 with open(full, "rb") as f:
                     extra = {}
                     if not self.local() and (q.get("k") or [""])[0] == web.key:
-                        extra["Set-Cookie"] = f"sbkey={web.key}; Path=/; Max-Age=31536000; SameSite=Lax"
+                        extra["Set-Cookie"] = f"sbkey={web.key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax"
                     self.send(200, f.read(), ctype, extra)
 
             def do_POST(self):

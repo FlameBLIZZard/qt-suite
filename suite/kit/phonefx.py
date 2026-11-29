@@ -446,9 +446,7 @@ def install_scrcpy():
         rel = _gh_latest("Genymobile/scrcpy")
         asset = next(a for a in rel["assets"] if re.search(r"win64.*\.zip$", a["name"]))
         MIRROR["busy"] = f"downloading {asset['name']} ({asset['size'] >> 20} MB)"
-        req = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "QT-Suite"})
-        with urllib.request.urlopen(req, timeout=120) as r:
-            data = r.read()
+        data = common.release_download("Genymobile/scrcpy", asset)
         os.makedirs(SCRCPY_DIR, exist_ok=True)
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             z.extractall(SCRCPY_DIR)

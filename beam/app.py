@@ -12,6 +12,8 @@ How transfers work
   last byte the PC received, even after the page is reloaded.
 """
 import hashlib
+import hmac
+import ipaddress
 import json
 import mimetypes
 import os
@@ -34,6 +36,9 @@ import pccontrol  # noqa: E402
 
 VERSION = "1.2.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
+PC_NAME = socket.gethostname().lower()
+FAILS = {}   # ip -> times of wrong keys, for the guessing lockout
+FAIL_LOCK = threading.Lock()
 STATIC = os.path.join(HERE, "static")
 CONFIG_PATH = os.environ.get("BEAM_CONFIG") or os.path.join(HERE, "beam.json")
 BUF = 1 << 20  # 1 MiB I/O buffer
@@ -56,7 +61,7 @@ def load_config():
         pass
     changed = False
     for k, v in (("port", 7788), ("inbox", default_inbox()),
-                 ("key", secrets.token_urlsafe(9)), ("open_browser", True),
+                 ("key", secrets.token_urlsafe(16)), ("open_browser", True),
                  ("clip_sync", True), ("remote", True), ("vault", True)):
         if k not in cfg:
             cfg[k] = v
@@ -302,14 +307,31 @@ def partials():
 SAFE_PART = re.compile(r'[<>:"|?*\x00-\x1f]')
 
 
+WIN_RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9]|conin\$|conout\$)(\..*)?$", re.I)
+
+
 def clean_rel(rel):
     """Turn a client supplied relative path into safe path parts."""
     parts = []
     for p in re.split(r"[\\/]+", rel or ""):
         p = SAFE_PART.sub("_", p).strip().rstrip(". ")
+        if WIN_RESERVED.match(p):   # CON, NUL, COM1... are devices on Windows, not files
+            p = "_" + p
         if p and p not in (".", ".."):
             parts.append(p[:180])
     return parts or ["file"]
+
+
+def mark_from_phone(path):
+    """Files from another device get the Mark of the Web, like a browser download, so Windows
+    still warns before running an .exe or opening a macro document that arrived over Beam."""
+    if os.name != "nt":
+        return
+    try:
+        with open(path + ":Zone.Identifier", "w", encoding="ascii") as f:
+            f.write("[ZoneTransfer]\r\nZoneId=3\r\n")
+    except OSError:
+        pass
 
 
 def unique_path(path):
@@ -466,14 +488,69 @@ class Handler(BaseHTTPRequestHandler):
     def local(self):
         return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
+    def host_ok(self):
+        """DNS rebinding guard: a web page can point its own domain at 127.0.0.1, so only answer
+        to an IP address, localhost, this PC's own name or a Tailscale name in the Host header."""
+        h = (self.headers.get("Host") or "").strip().lower()
+        if not h:
+            return False
+        host = h[1:h.find("]")] if h.startswith("[") else h.rsplit(":", 1)[0]
+        if host in ("localhost", PC_NAME, PC_NAME + ".local") or host.endswith(".ts.net"):
+            return True
+        try:
+            ipaddress.ip_address(host)
+            return True
+        except ValueError:
+            return False
+
+    def near(self):
+        """Only this PC, the home network (private ranges) and Tailscale (100.64/10). If the PC ever sits on a
+        public address (a modem in bridge mode, a hotel network), the internet still can't reach Beam."""
+        try:
+            return not ipaddress.ip_address(self.client_address[0].split("%")[0]).is_global
+        except ValueError:
+            return False
+
+    def cross_site(self):
+        """True when another web site is driving this request (CSRF, cross-site WebSocket)."""
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            if urllib.parse.urlsplit(origin).netloc.lower() != (self.headers.get("Host") or "").lower():
+                return True
+        site = self.headers.get("Sec-Fetch-Site")
+        if site in ("cross-site", "same-site") and self.headers.get("Sec-Fetch-Mode") != "navigate":
+            return True
+        return False
+
     def authed(self, query):
         if self.local:
             return True
-        key = CFG["key"]
-        if query.get("k", [""])[0] == key or self.headers.get("X-Beam-Key") == key:
+        ip = self.client_address[0]
+        now = time.time()
+        with FAIL_LOCK:
+            fails = [t for t in FAILS.get(ip, ()) if now - t < 600]
+            FAILS[ip] = fails
+        if len(fails) >= 30:   # someone on the network is guessing keys: stop listening to them for a while
+            return False
+        ok = self._key_ok(query)
+        offered = "k" in query or self.headers.get("X-Beam-Key") or "beam=" in (self.headers.get("Cookie") or "")
+        if not ok and offered:
+            with FAIL_LOCK:
+                FAILS.setdefault(ip, []).append(now)
+                if len(FAILS) > 5000:
+                    FAILS.clear()
+        return ok
+
+    def _key_ok(self, query):
+        key = CFG["key"].encode()
+        same = lambda v: hmac.compare_digest((v or "").encode("utf-8", "replace"), key)
+        if same(query.get("k", [""])[0]) or same(self.headers.get("X-Beam-Key")):
             return True
-        cookie = self.headers.get("Cookie", "")
-        return f"beam={key}" in cookie.replace(" ", "")
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            name, _, val = part.strip().partition("=")
+            if name == "beam" and same(val):
+                return True
+        return False
 
     def send(self, code, body=b"", ctype="application/json", headers=None):
         if isinstance(body, str):
@@ -482,6 +559,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")   # the ?k= key must never leak to another site
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -533,6 +613,15 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.unquote(u.path)
         q = urllib.parse.parse_qs(u.query)
         try:
+            if not self.near():
+                self.close_connection = True
+                return self.json({"error": "Beam only talks to devices on your own network"}, 403)
+            if not self.host_ok():
+                self.drain()
+                return self.json({"error": "bad host"}, 403)
+            if self.cross_site():
+                self.drain()
+                return self.json({"error": "cross-site request blocked"}, 403)
             if method == "GET" and path in ("/", "/index.html"):
                 return self.page(q)
             if method == "GET" and path.startswith("/static/"):
@@ -593,8 +682,8 @@ class Handler(BaseHTTPRequestHandler):
             import traceback
             traceback.print_exc()
             self.close_connection = True
-            try:
-                self.json({"error": str(e)}, 500)
+            try:   # the phone gets a short message; folder names and code details stay on the PC console
+                self.json({"error": str(e) if self.local else "Something went wrong on the PC"}, 500)
             except Exception:
                 pass
 
@@ -604,7 +693,7 @@ class Handler(BaseHTTPRequestHandler):
             # remember the key in a cookie and drop it from the address bar
             self.send(302, b"", "text/plain", {
                 "Location": "/",
-                "Set-Cookie": f"beam={CFG['key']}; Path=/; Max-Age=31536000; SameSite=Lax"})
+                "Set-Cookie": f"beam={CFG['key']}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax"})
             return
         if not self.authed(q):
             return self.send(401, locked_page(), "text/html; charset=utf-8")
@@ -684,7 +773,18 @@ class Handler(BaseHTTPRequestHandler):
         if method == "POST" and not rest:
             d = self.body_json()
             rel = "/".join(clean_rel(d.get("rel") or d.get("name")))
-            size = int(d.get("size") or 0)
+            try:
+                size = int(d.get("size") or 0)
+            except (TypeError, ValueError):
+                raise BadRequest("size must be a number")
+            if size < 0:
+                raise BadRequest("size can't be negative")
+            try:   # keep 1 GB free: a full system drive can stop Windows working
+                os.makedirs(PARTS, exist_ok=True)
+                if size > shutil.disk_usage(PARTS).free - (1 << 30):
+                    return self.json({"error": "The PC doesn't have room for that file"}, 507)
+            except OSError:
+                pass
             mtime = str(d.get("mtime") or "")
             uid = hashlib.sha1(f"{rel}|{size}|{mtime}".encode()).hexdigest()[:20]
             part = os.path.join(PARTS, uid + ".part")
@@ -807,6 +907,7 @@ class Handler(BaseHTTPRequestHandler):
                 dest = unique_path(os.path.join(INBOX, parts[0]))
                 shutil.move(part, dest)
                 item_path = dest
+            mark_from_phone(dest)
             try:
                 os.remove(meta_path)
             except OSError:

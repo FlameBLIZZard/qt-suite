@@ -345,6 +345,26 @@ def categories():
     ]
 
 
+def _is_link(entry):
+    """Symlinks AND junctions / other reparse points. A junction planted in a temp folder must never lead
+    a clean (maybe running as admin) into the folder it points at."""
+    try:
+        if entry.is_symlink() or getattr(entry, "is_junction", lambda: False)():
+            return True
+        return bool(getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x400)   # FILE_ATTRIBUTE_REPARSE_POINT
+    except OSError:
+        return True
+
+
+def _path_is_link(p):
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return True
+    return statmod.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & 0x400) or \
+        (hasattr(os.path, "isjunction") and os.path.isjunction(p))
+
+
 def _cat_files(cat, job=None):
     """Yields (path, size) of the files a category would delete."""
     cutoff = time.time() - float(cat.get("age", 0)) * 3600
@@ -366,8 +386,10 @@ def _cat_files(cat, job=None):
                 continue
             for e in it:
                 try:
+                    if _is_link(e):
+                        continue   # never follow, never delete through a link
                     if e.is_dir(follow_symlinks=False):
-                        if not inc and not e.is_symlink():
+                        if not inc:
                             stack.append(e.path)
                         continue
                     if inc and not any(p.fullmatch(e.name) for p in inc):
@@ -450,7 +472,11 @@ def clean_job(job, ids, empty_bin):
                 if not os.path.isdir(root):
                     continue
                 excl = [os.path.normcase(e) for e in c.get("exclude", [])]
-                for d, _, _ in sorted(os.walk(root), key=lambda x: -len(x[0])):
+                walked = []
+                for d, subs, _ in os.walk(root):
+                    subs[:] = [s for s in subs if not _path_is_link(os.path.join(d, s))]   # don't walk into junctions
+                    walked.append(d)
+                for d in sorted(walked, key=lambda x: -len(x)):
                     nd = os.path.normcase(d)
                     if d == root or any(nd == e or nd.startswith(e + "\\") or e.startswith(nd + "\\") for e in excl):
                         continue

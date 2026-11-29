@@ -56,6 +56,7 @@
     code: { needs: [], how: ["Text and code with colours and line numbers. Ctrl+F finds, Ctrl+G goes to a line.", "JSON opens as a tree, CSV as a table."] },
     archive: { needs: [], how: ["Look inside zip, apk and jar files without unpacking.", "U unpacks the whole thing next to it."] },
     surf: { needs: ["net"], how: ["A small browser inside the suite with tabs and bookmarks.", "Sites that refuse to be framed open in Lite mode or your normal browser."] },
+    party: { needs: ["phone"], how: ["Put Party on the TV or a big screen, then everyone scans the QR code with their phone.", "Phones are the controllers: draw, write fibs and race to tap. Works solo, as a duo or up to 8."] },
     apks: { needs: ["phone"], how: ["The phone apps that pair with the suite. Send one to your phone with Beam."] },
   };
   const NEED = { phone: ["📱", "Works best with the phone app"], net: ["🌐", "Needs the internet"], games: ["🎮", "Uses games already on this PC"], mic: ["🎙", "Virtual audio cable for calls (optional)"] };
@@ -68,7 +69,7 @@
     ["phone", "Phone + PC", "📱", ["beam", "kharcha", "ping", "lens", "daily", "burrow", "pictures", "player", "apks"]],
     ["files", "Files + media", "🗂", ["burrow", "pictures", "player", "reader", "code", "archive", "space", "surf", "volt"]],
     ["make", "Make stuff", "🎨", ["inkmotion", "pixlab", "soundboard", "volt", "pictures", "player"]],
-    ["play", "Games + fun", "🎮", ["launchpad", "soundboard", "player", "volt", "surf"]],
+    ["play", "Games + fun", "🎮", ["launchpad", "party", "soundboard", "player", "volt", "surf"]],
   ];
 
   /* ===================================================================================

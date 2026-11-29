@@ -8,6 +8,7 @@ generic, and the result is scanned for paths, names and addresses that must neve
 """
 import argparse
 import fnmatch
+import json
 import os
 import re
 import shutil
@@ -28,32 +29,37 @@ TOOLS = {
     "lens-pc": ["tests", "*.mp4", "start.bat", "make-shortcut.bat", "data"],
     "soundboard": ["config.json", "sounds/*", "CHANGES.txt", "run.bat", "requirements.txt"],
     "remote": ["tests", "start.bat"],
+    "party": ["tests", "start.bat"],
     "space-manager": ["tests", "README.md", "SpaceCore.ps1", "SpaceManager.ps1", "Space Manager (classic).bat", "start.bat", "make-shortcut.bat"],
 }
 # single built files from tools that live in their own repos
 FILES = {"inkmotion": ["Inkmotion.html", "inkmotion.ico", "LICENSE"], "pixlab": ["Pixlab.html", "pixlab.ico"]}
 
-# one person's drives -> neutral defaults (the app shows "not set up" until the user picks folders)
+# Generic clean-ups every copy needs. Patches and leak words that name one person's drives, accounts or
+# devices live in packaging/private-export.json (or $QT_PRIVATE_EXPORT), kept out of git like private-words.txt:
+#   {"patches": {"tool/file.py": [["old text", "new text"], ...]}, "leaks": ["regex", ...]}
 PATCHES = {
-    "space-manager/core.py": [
-        ('"reels_root": os.path.join(HOME, "Curious-Orbit", "reels"),', '"reels_root": "",'),
-        ('"reels_archive": r"D:\\20_Projects\\Curious-Orbit\\reels",', '"reels_archive": "",'),
-        ('"inbox": r"D:\\00_Inbox",', '"inbox": os.path.join(HOME, "Space Manager Inbox"),'),
-        ('"log_dir": r"D:\\99_System\\logs",', '"log_dir": "",'),
-        ('"roots": [TEMP], "exclude": [os.path.join(TEMP, "claude")]},', '"roots": [TEMP], "exclude": []},'),   # a dev-PC-only folder
-    ],
-    "space-manager/app.py": [("moves finished Curious-Orbit reel frames from C: to D:", "moves finished video-project frames to another drive")],
-    "space-manager/static/space.js": [('reels_root.replace(/\\\\Curious-Orbit\\\\reels$/i, "")', 'reels_root.replace(/\\\\[^\\\\]+\\\\reels$/i, "")')],
     "inkmotion/LICENSE": [(re.compile(r"Copyright \(c\) 2026 .+? and Inkmotion contributors"), "Copyright (c) 2026 FlameBLIZZard and Inkmotion contributors")],
     "launcher/static/app.js": [(re.compile(r"'Good evening'\}, [A-Z][a-z]+`"), "'Good evening'}`")],   # a greeting with a first name in it
 }
 
-LEAKS = [r"C:\\\\?Users\\\\?Admin", r"100\.98\.\d+\.\d+", r"DESKTOP-[A-Z0-9]{5,}", r"Operator007",
-         r"\d{9,10}:[A-Za-z0-9_-]{30,}", r"Curious-Orbit", r"FlameBLIZZard@", r"@gmail\.com", r"claude", r"anthropic"]
+LEAKS = [r"C:\\\\?Users\\\\?(?!Public\b|Default\b|you\b|YourName\b)[A-Za-z0-9_.-]+\\", r"DESKTOP-[A-Z0-9]{5,}",
+         r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.(?!0\.0\b)\d+\.\d+\b",  # a Tailscale address (not the range itself)
+         r"\d{9,10}:[A-Za-z0-9_-]{30,}",                                 # a Telegram bot token
+         r"gh[pousr]_[A-Za-z0-9]{30,}", r"github_pat_\w{20,}", r"AKIA[0-9A-Z]{16}", r"-----BEGIN [A-Z ]*PRIVATE KEY",
+         r"[A-Za-z0-9._%+-]+@(?:gmail|outlook|hotmail|yahoo)\.com", r"claude", r"anthropic"]
+PKG = os.path.dirname(os.path.abspath(__file__))
 # words that must never ship but shouldn't be written in a public file either (names, labels): one per line, kept out of git
-PRIVATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "private-words.txt")
+PRIVATE = os.path.join(PKG, "private-words.txt")
 if os.path.isfile(PRIVATE):
     LEAKS += [re.escape(w.strip()) for w in open(PRIVATE, encoding="utf-8") if w.strip() and not w.startswith("#")]
+PRIVATE_EXPORT = os.environ.get("QT_PRIVATE_EXPORT") or os.path.join(PKG, "private-export.json")
+if os.path.isfile(PRIVATE_EXPORT):
+    with open(PRIVATE_EXPORT, encoding="utf-8") as _f:
+        _priv = json.load(_f)
+    for _rel, _subs in _priv.get("patches", {}).items():
+        PATCHES.setdefault(_rel, []).extend(tuple(x) for x in _subs)
+    LEAKS += _priv.get("leaks", [])
 TEXT = (".py", ".js", ".html", ".css", ".json", ".md", ".txt", ".bat", ".ps1", ".cs", ".svg", ".cjs", ".iss", ".ini")
 
 

@@ -1,6 +1,6 @@
 "use strict";
 const $ = (s, el = document) => el.querySelector(s);
-const ABBR = { beam: "BM", launchpad: "LP", volt: "VT", inkmotion: "IM", pixlab: "PX", soundboard: "SB", apks: "AP", burrow: "BW", lens: "LN", space: "SM", daily: "DY", ping: "PG", pictures: "PI", player: "PL", reader: "RD", code: "CD", archive: "AR" };
+const ABBR = { beam: "BM", launchpad: "LP", volt: "VT", inkmotion: "IM", pixlab: "PX", soundboard: "SB", apks: "AP", burrow: "BW", lens: "LN", space: "SM", daily: "DY", ping: "PG", pictures: "PI", player: "PL", reader: "RD", code: "CD", archive: "AR", party: "PT" };
 let tools = [];
 let current = "home";
 const frames = {};      // id -> container element (kept alive so tool state survives switching)
