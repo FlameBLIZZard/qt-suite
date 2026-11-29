@@ -59,7 +59,7 @@ def route(h, method, path, q, app):
     if not h.local and q.get("k", [""])[0] == key:  # first visit with the key: keep it in the cookie, clean the URL
         h.drain()
         h.send(302, b"", "text/plain", {"Location": "/daily/",
-                                         "Set-Cookie": f"beam={key}; Path=/; Max-Age=31536000; SameSite=Lax"})
+                                         "Set-Cookie": f"beam={key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax"})
         return True
     if method not in ("GET", "HEAD", "POST"):
         h.drain()

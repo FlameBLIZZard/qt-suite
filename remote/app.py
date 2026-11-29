@@ -41,6 +41,7 @@ SESSIONS = {}  # id -> Session
 SERVERS = {}  # bind address -> server
 DIALOGS = {}  # pairing id -> Popen of the prompt
 FAKE_LOG = []
+RESERVED = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {f"{d}{i}" for d in ("COM", "LPT") for i in range(10)}
 _bar = {"p": None}
 
 
@@ -365,6 +366,7 @@ def addresses():
 
 
 class H(BaseHTTPRequestHandler):
+    timeout = 60   # the WebSocket sets its own; this covers silent connections
     protocol_version = "HTTP/1.1"
     server_version = "QTRemote"
     sys_version = ""
@@ -615,6 +617,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(403, {"error": "Sending files is not allowed for this device."})
         name = os.path.basename((q.get("name") or ["file"])[0]).strip().strip(".") or "file"
         name = "".join(c for c in name if c not in '<>:"/\\|?*' and ord(c) >= 32)[:150] or "file"
+        if name.split(".")[0].strip().upper() in RESERVED:   # CON, NUL, COM1... are devices on Windows
+            name = "_" + name
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0 or n > (8 << 30):
             return self._send(400, {"error": "bad size"})
@@ -635,6 +639,12 @@ class H(BaseHTTPRequestHandler):
                     f.write(chunk)
                     left -= len(chunk)
             os.replace(path + ".part", path)
+            if os.name == "nt":   # Mark of the Web: Windows still warns before running what another device sent
+                try:
+                    with open(path + ":Zone.Identifier", "w", encoding="ascii") as zf:
+                        zf.write("[ZoneTransfer]\r\nZoneId=3\r\n")
+                except OSError:
+                    pass
         except OSError:
             try:
                 os.remove(path + ".part")
