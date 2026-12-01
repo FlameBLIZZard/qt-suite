@@ -421,14 +421,15 @@ def extract_icons(games):
             todo.append((exe, out))
     if not todo:
         return
-    lines = ["Add-Type -AssemblyName System.Drawing"]
-    for exe, out in todo:
-        lines.append("try { $i=[System.Drawing.Icon]::ExtractAssociatedIcon('%s'); $i.ToBitmap().Save('%s',"
-                     "[System.Drawing.Imaging.ImageFormat]::Png) } catch {}"
-                     % (exe.replace("'", "''"), out.replace("'", "''")))
+    # paths go in through the environment: a game folder like "Assassin’s Creed" has a curly quote, which ends a
+    # PowerShell '...' string
+    pairs = "\n".join(f"{exe}|{out}" for exe, out in todo)
+    script = ("Add-Type -AssemblyName System.Drawing; foreach ($l in ($env:LP_ICONS -split \"`n\")) { $p = $l -split '\\|', 2;"
+              " try { $i=[System.Drawing.Icon]::ExtractAssociatedIcon($p[0]); $i.ToBitmap().Save($p[1],"
+              " [System.Drawing.Imaging.ImageFormat]::Png) } catch {} }")
     try:
-        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ";".join(lines)],
-                       capture_output=True, timeout=60, creationflags=0x08000000)
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                       capture_output=True, timeout=60, creationflags=0x08000000, env=dict(os.environ, LP_ICONS=pairs))
     except Exception:
         pass
 
@@ -530,16 +531,17 @@ def win_toast(title, body):
     from xml.sax.saxutils import escape
     x = ('<toast><visual><binding template="ToastGeneric"><text>%s</text><text>%s</text>'
          '<text placement="attribution">Launchpad</text></binding></visual></toast>'
-         % (escape(title[:120]), escape(body[:300]))).replace("'", "''")
+         % (escape(title[:120]), escape(body[:300])))   # passed in the environment, never inside the command
     ps = ("[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
           "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null;"
           "$x = New-Object Windows.Data.Xml.Dom.XmlDocument;"
-          f"$x.LoadXml('{x}');"
+          "$x.LoadXml($env:LP_TOAST_XML);"
           "$t = New-Object Windows.UI.Notifications.ToastNotification $x;"
           f"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{TOAST_AUMID}').Show($t)")
+    env = dict(os.environ, LP_TOAST_XML=x)
     threading.Thread(target=lambda: subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-        creationflags=0x08000000, timeout=20, capture_output=True), daemon=True).start()
+        creationflags=0x08000000, timeout=20, capture_output=True, env=env), daemon=True).start()
 
 
 def break_nudges(now):
@@ -779,13 +781,13 @@ def startup_lnk():
 
 
 def ps_shortcut(lnk, target, args="", workdir="", icon="", desc=""):
-    q = lambda s: s.replace("'", "''")
-    cmd = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s');$s.TargetPath='%s';"
-           "$s.Arguments='%s';$s.WorkingDirectory='%s';$s.Description='%s';%s$s.Save()"
-           % (q(lnk), q(target), q(args), q(workdir), q(desc),
-              ("$s.IconLocation='%s';" % q(icon)) if icon else ""))
+    # values ride in the environment (a path can hold a curly quote, which ends a PowerShell '...' string)
+    env = dict(os.environ, LP_LNK=lnk, LP_TGT=target, LP_ARGS=args, LP_WD=workdir, LP_DESC=desc, LP_ICO=icon)
+    cmd = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LP_LNK);$s.TargetPath=$env:LP_TGT;"
+           "$s.Arguments=$env:LP_ARGS;$s.WorkingDirectory=$env:LP_WD;$s.Description=$env:LP_DESC;"
+           "if ($env:LP_ICO) { $s.IconLocation=$env:LP_ICO };$s.Save()")
     subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd],
-                   capture_output=True, timeout=30, creationflags=0x08000000, check=True)
+                   capture_output=True, timeout=30, creationflags=0x08000000, check=True, env=env)
 
 
 def set_startup(on):
@@ -875,6 +877,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -892,6 +896,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "max-age=3600" if cache else "no-cache")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -932,7 +938,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.host_ok() or self.headers.get("X-Launchpad") != "1":
             return self.send_error(403)
         p = urllib.parse.urlparse(self.path).path
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         if n > 25 * 1024 * 1024:
             return self.send_error(413)
         raw = self.rfile.read(n) if n else b""

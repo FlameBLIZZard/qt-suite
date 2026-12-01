@@ -112,7 +112,7 @@ def post(h):
     path = h.path.split("?")[0]
     if not path.startswith("/api/kit/"):
         return False
-    n = int(h.headers.get("Content-Length") or 0)
+    n = max(0, int(h.headers.get("Content-Length") or 0))
     raw = h.rfile.read(min(n, 4 << 20)) if n else b""
     try:
         body = json.loads(raw or b"{}")

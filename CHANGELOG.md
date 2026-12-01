@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## Unreleased
+
+- **Security:** phone notifications can no longer run commands on the PC. The Windows pop-up for a new notification put the message inside a PowerShell command, and curly quotes (which phone keyboards type all the time) end a PowerShell string, so a crafted message could run code. Message text, game names and paths now reach PowerShell only through environment variables. Also: every tool refuses requests from sandboxed frames and `file://` pages (`Origin: null`); the hub refuses API calls another site triggers; all servers send `nosniff` and `no-referrer` and no longer name their Python version; negative or oversized `Content-Length` values are refused instead of holding a thread open; Party checks the Host header (DNS rebinding) and refuses cross-site posts; a restored backup can no longer inject CSS through the Home accent; the Help shortcut only listens to the suite's own tools.
+- **Hub:** one "What's new" card instead of up to four replacing each other on load; uptime and memory no longer overlap the Running badge on narrow tiles; Help's tool cards keep their buttons in a row; Ctrl+K only offers "What's new" when you search for it; the phone tool strip fades at the edge to show it scrolls; squarer rail footer buttons.
+- **Motion:** switches stretch while held and land with a squash, the Home numbers bounce when a tool starts or stops, and the new card drops in with a stamped NEW tag. All of it follows the Motion setting.
+
 ## 1.3.0 (2026-12-01)
 
 - **Remote:** a new remote desktop tool. Open `http://<your-pc>:7802` on any device in your Tailscale network to see and control the PC from a browser, with touch gestures on phones, special keys, a shared clipboard, file drop and multiple screens. New devices pair with a 6-digit code you confirm on the PC (or from a device you already trust); each one gets a key that only works from that device, can be made view-only and can be removed. A strip on the PC shows who is connected and can end it. The Remote tile also lists your other Tailscale PCs so you can control them from here.

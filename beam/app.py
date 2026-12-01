@@ -572,7 +572,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(code, json.dumps(data, ensure_ascii=False))
 
     def body_json(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         if n > 1 << 20:
             raise ValueError("too big")
         raw = self.rfile.read(n) if n else b"{}"
@@ -585,7 +585,10 @@ class Handler(BaseHTTPRequestHandler):
         return d
 
     def drain(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
+        if n > 16 << 20:   # a huge body we're refusing anyway: hang up instead of reading it
+            self.close_connection = True
+            return
         while n > 0:
             chunk = self.rfile.read(min(n, BUF))
             if not chunk:
@@ -830,7 +833,7 @@ class Handler(BaseHTTPRequestHandler):
         with open(meta_path, encoding="utf-8") as f:
             meta = json.load(f)
         offset = int(q.get("offset", ["0"])[0])
-        length = int(self.headers.get("Content-Length") or 0)
+        length = max(0, int(self.headers.get("Content-Length") or 0))
         lk = UPLOCKS.setdefault(uid, threading.Lock())
         if not lk.acquire(timeout=5):
             self.drain()

@@ -686,6 +686,8 @@ HANDOFF_JS = """<script>
 
 # ----------------------------------------------------------------- server ---
 class H(BaseHTTPRequestHandler):
+    server_version = "QT"
+    sys_version = ""   # no Python version in the Server header
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
@@ -696,7 +698,8 @@ class H(BaseHTTPRequestHandler):
 
     def ok_site(self):
         # browsers tag every request; refuse anything another website triggered
-        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none") and \
+            self.headers.get("Origin", "-") in ("-", f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")   # Origin: null (sandboxed frame, file://) is refused too
 
     def send(self, code, body=b"", ctype="application/json", headers=None):
         if isinstance(body, (dict, list)):
@@ -708,6 +711,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -718,7 +723,7 @@ class H(BaseHTTPRequestHandler):
         self.send(code, data)
 
     def body(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         if not n:
             return {}
         try:
@@ -864,6 +869,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
@@ -1232,7 +1239,7 @@ class H(BaseHTTPRequestHandler):
         """Files dropped in from Windows land in the open folder (copied, never overwriting)."""
         dest = norm(q.get("dir"))
         name = check_name(q.get("name"))
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         if not os.path.isdir(dest):
             raise FileNotFoundError
         if q.get("rel"):  # a file from inside a dropped folder: keep its sub-folders
