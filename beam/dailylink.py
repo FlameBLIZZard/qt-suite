@@ -74,7 +74,7 @@ def route(h, method, path, q, app):
     url = f"http://127.0.0.1:{PORT}{rest}" + (f"?{qs}" if qs and "k=" not in qs else "")
     body = None
     if method == "POST":
-        n = int(h.headers.get("Content-Length") or 0)
+        n = max(0, int(h.headers.get("Content-Length") or 0))
         body = h.rfile.read(min(n, 1 << 16)) if n else b"{}"
     req = urllib.request.Request(url, data=body, method=method, headers={"Content-Type": "application/json"} if body else {})
     try:

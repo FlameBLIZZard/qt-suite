@@ -510,7 +510,7 @@
     if (e.key === "/" && current === "help" && !typing(e)) { e.preventDefault(); helpEl.querySelector(".gd-search input").focus(); }
   });
   // F1 from inside a tool's frame: the bridge only forwards some keys, so listen for focus coming back too
-  window.addEventListener("message", e => { if (e.data && e.data.qt === "help") openHelp(byId(current) ? current : null); });
+  window.addEventListener("message", e => { if (e.data && e.data.qt === "help" && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(e.origin)) openHelp(byId(current) ? current : null); });
 
   // the ? button in the rail's icon row
   function addHelpBtn() {

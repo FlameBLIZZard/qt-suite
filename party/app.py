@@ -144,6 +144,8 @@ def tick_loop():
 
 # ---------------------------------------------------------------------- handler --
 class H(BaseHTTPRequestHandler):
+    server_version = "QT"
+    sys_version = ""   # no Python version in the Server header
     protocol_version = "HTTP/1.1"
     server_version = "QTParty/" + VERSION
     timeout = 45   # a phone that connects and never talks can't pin a thread forever (the streams send every few seconds)
@@ -177,7 +179,7 @@ class H(BaseHTTPRequestHandler):
 
     def body(self):
         try:
-            n = int(self.headers.get("Content-Length") or 0)
+            n = max(0, int(self.headers.get("Content-Length") or 0))
             if n > 256 * 1024:
                 return None
             return json.loads(self.rfile.read(n) or b"{}")
@@ -199,11 +201,28 @@ class H(BaseHTTPRequestHandler):
         self.do_GET()
 
     def near(self):
-        """Phones on the home network or Tailscale only, never the open internet."""
+        """Phones on the home network or Tailscale only, never the open internet. The Host must be an address
+        (or localhost), so a web page that re-points its own name at this PC (DNS rebinding) gets nowhere."""
         try:
-            return not ipaddress.ip_address(self.client_address[0].split("%")[0]).is_global
+            if ipaddress.ip_address(self.client_address[0].split("%")[0]).is_global:
+                return False
         except ValueError:
             return False
+        host = self.headers.get("Host", "")
+        name = host[1:].split("]")[0] if host.startswith("[") else host.rsplit(":", 1)[0]
+        if name != "localhost":
+            try:
+                ipaddress.ip_address(name)
+            except ValueError:
+                return False
+        return True
+
+    def cross_site(self):
+        """Another web site posting into the party from someone's browser."""
+        origin = self.headers.get("Origin")
+        if origin is not None and urllib.parse.urlsplit(origin).netloc.lower() != self.headers.get("Host", "").lower():
+            return True
+        return self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")
 
     def do_GET(self):
         if not self.near():
@@ -239,6 +258,8 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.near():
             return self.send(403, {"error": "local network only"})
+        if self.cross_site():
+            return self.send(403, {"ok": False, "msg": "Refused: that came from another web site."})
         p = urllib.parse.urlsplit(self.path).path
         b = self.body()
         if not isinstance(b, dict):

@@ -47,6 +47,8 @@ def port_up(port):
 
 
 class H(BaseHTTPRequestHandler):
+    server_version = "QT"
+    sys_version = ""   # no Python version in the Server header
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
@@ -57,7 +59,8 @@ class H(BaseHTTPRequestHandler):
 
     def ok_site(self):
         # browsers tag every request; anything another website triggers is refused
-        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none") and \
+            self.headers.get("Origin", "-") in ("-", f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")   # Origin: null (sandboxed frame, file://) is refused too
 
     def send(self, code, body=b"", ctype="application/json"):
         if isinstance(body, (dict, list)) or body is None:
@@ -69,12 +72,14 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
 
     def body(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         try:
             return json.loads(self.rfile.read(n) or b"{}") if n else {}
         except ValueError:
