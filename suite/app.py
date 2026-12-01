@@ -23,6 +23,7 @@ import spark  # loop 4: notes, pins, CPU/RAM, VOLT grabs, unzip, downloads (spar
 import nova  # loop 5: apps, reminders, todos, screenshots, network, top apps, clipboard (nova.py)
 import web  # Surf web browser: frame check, Lite proxy, pop out (web.py)
 import guide  # first-run welcome, tour, help, checklist, setup doctor (guide.py)
+import taskbar  # own taskbar button + icon instead of grouping under Edge (taskbar.py)
 import kit  # Toolkit: 32 extra features + phone link (kit/, own files)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -389,6 +390,7 @@ def open_window(url):
                  r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
         if os.path.exists(edge):
             subprocess.Popen([edge, f"--app={url}", "--window-size=1440,900"])
+            taskbar.watch()  # give the new window the Suite's own taskbar identity
             return
     import webbrowser
     webbrowser.open(url)
@@ -415,6 +417,8 @@ def main():
     shell.boot()
     if "QT_SUITE_PORT" not in os.environ or os.environ.get("QT_SUITE_TRAY") == "1":  # test hubs stay out of the tray
         tray.start(PORT, open_window)
+        taskbar.keep_branding()  # any Suite window (tray, second launch, Edge restoring it) gets its own taskbar button
+        threading.Thread(target=taskbar.fix_shortcuts, name="qt-lnk-id", daemon=True).start()
     if "--no-window" not in sys.argv:
         threading.Timer(0.4, open_window, args=(url,)).start()
     srv.serve_forever()
