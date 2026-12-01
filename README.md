@@ -66,6 +66,7 @@ The Start menu also has a **QT Suite Help** shortcut.
 | **Surf** | A small built-in web browser with tabs and bookmarks. |
 | **Remote** | Remote desktop over [Tailscale](https://tailscale.com): see and control this PC from your laptop, phone or another PC in any browser, and open your other PCs from the Suite. New devices pair with a code you confirm on the PC, each gets its own key, and you can make one view-only or remove it any time. |
 | **Toolkit** | 32 extras behind one rail button: phone webcam and mic, find my phone, stream deck, phone mirror, party games, Kharcha on Home, subscriptions, bill splits, auto-cleaner, scheduled backups, focus mode, folder time machine, snap zones, widgets, live wallpaper, screen recorder, batch photos, music player, game deals, hotkeys, macros, plugins, share links, auto-update and more. Some need the phone app, a USB-connected phone (adb) or a virtual audio cable. |
+| **Party** | Couch games on the big screen. Friends join by scanning a QR code, and their phones become the controllers. |
 
 ## See it in action
 
