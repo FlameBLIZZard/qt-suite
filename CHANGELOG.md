@@ -1,8 +1,20 @@
 ﻿# Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-01)
 
 - **Remote:** a new remote desktop tool. Open `http://<your-pc>:7802` on any device in your Tailscale network to see and control the PC from a browser, with touch gestures on phones, special keys, a shared clipboard, file drop and multiple screens. New devices pair with a 6-digit code you confirm on the PC (or from a device you already trust); each one gets a key that only works from that device, can be made view-only and can be removed. A strip on the PC shows who is connected and can end it. The Remote tile also lists your other Tailscale PCs so you can control them from here.
+- **Party:** couch games for the big screen, with everyone's phone as the controller. Friends scan a QR code to join.
+- **Toolkit** (a new button on the rail): 32 extras in seven groups.
+  - Phone: phone webcam and mic, find my phone, clipboard stack, stream deck, phone mirror, party mode.
+  - Money: Kharcha spending on Home, subscriptions, bill splits with UPI pay links.
+  - PC care: auto-cleaner, scheduled backup, focus mode, startup report, folder time machine.
+  - Desktop: snap zones, desktop widgets, live wallpaper, skins and sounds.
+  - Media: screen recorder, batch photos, music player with lyrics.
+  - Games: game launcher, mini arcade, Steam and Epic deals.
+  - Power tools: universal search, hotkeys, macros, a plugin folder, auto-update from GitHub releases, share links, achievements, XP and a streak calendar.
+- **Own taskbar button:** the Suite window no longer groups under Microsoft Edge. It has its own taskbar button and icon, and pinning it pins QT Suite.
+- **Polish:** a faster hub, sturdier endpoints, layouts that work at phone width, and more motion.
+- **Security:** clients from the public internet are refused, foreign Host headers and cross-site requests are blocked, wrong-key guesses lock out, uploads and downloads carry Mark of the Web, raw file views can't run script, every tool can only be framed by the hub, and Toolkit downloads are checked against their release's sha256.
 
 ## 1.1.0 (2026-11-25)
 
