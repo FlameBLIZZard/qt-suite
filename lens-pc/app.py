@@ -317,6 +317,8 @@ def thumb_file(k):
 
 
 class H(BaseHTTPRequestHandler):
+    server_version = "QT"
+    sys_version = ""   # no Python version in the Server header
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
@@ -326,7 +328,8 @@ class H(BaseHTTPRequestHandler):
         return self.headers.get("Host", "") in {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 
     def ok_site(self):
-        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none") and \
+            self.headers.get("Origin", "-") in ("-", f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")   # Origin: null (sandboxed frame, file://) is refused too
 
     def send(self, code, body=b"", ctype="application/json", headers=None):
         if isinstance(body, (dict, list)):
@@ -336,7 +339,8 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        h = {"Cache-Control": "no-store", "Content-Security-Policy": "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800"}
+        h = {"Cache-Control": "no-store", "Content-Security-Policy": "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800",
+             "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
         h.update(headers or {})
         for k, v in h.items():
             self.send_header(k, v)
@@ -348,7 +352,7 @@ class H(BaseHTTPRequestHandler):
         self.send(code, data)
 
     def body(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         if not n or n > 4 << 20:
             return {}
         try:

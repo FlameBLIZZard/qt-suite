@@ -282,7 +282,7 @@ class Lite(BaseHTTPRequestHandler):
         return self._out(code, body, ct, extra)
 
     def do_POST(self):
-        n = min(int(self.headers.get("Content-Length") or 0), 1 << 20)
+        n = min(max(0, int(self.headers.get("Content-Length") or 0)), 1 << 20)
         data = self.rfile.read(n) if n else b""
         return self.do_GET(data=data, ctype=self.headers.get("Content-Type") or "application/x-www-form-urlencoded")
 

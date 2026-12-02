@@ -82,6 +82,9 @@ def log_crash(e):
     return jsonify(error="VOLT hit a snag: " + str(e)[:200]), 500
 
 
+app.config["MAX_CONTENT_LENGTH"] = 2 << 20   # API bodies are small JSON
+
+
 @app.after_request
 def no_framing(resp):
     resp.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")

@@ -213,7 +213,7 @@ class H(BaseHTTPRequestHandler):
             return self._out(403, {"error": "bad address"})
         u = urllib.parse.urlparse(self.path)
         path, query = u.path, urllib.parse.parse_qs(u.query)
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         body = self.rfile.read(min(n, 8 << 20)) if n else b""
         req = Req(self, path, query, body)
         origin = self.headers.get("Origin")

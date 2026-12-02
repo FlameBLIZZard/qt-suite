@@ -133,7 +133,7 @@ def unique(path):
 
 def read_body_to(h, dest, limit):
     """Stream the request body into dest (via a temp file). Returns bytes written."""
-    n = int(h.headers.get("Content-Length") or 0)
+    n = max(0, int(h.headers.get("Content-Length") or 0))
     if n <= 0 or n > limit:
         h.drain()
         raise ValueError("bad size")
