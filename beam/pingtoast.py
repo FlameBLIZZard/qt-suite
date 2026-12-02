@@ -65,15 +65,17 @@ def xml_for(n, more=0):
 
 
 def _toast(n, more):
-    x = xml_for(n, more).replace("'", "''")
+    # the XML rides in an environment variable, never inside the command: PowerShell treats curly quotes
+    # (which phone keyboards type all the time) as string ends, so quoting it in the command let a message run code
+    env = dict(os.environ, QT_TOAST_XML=xml_for(n, more))
     ps = (
         "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
         "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null;"
         "$x = New-Object Windows.Data.Xml.Dom.XmlDocument;"
-        f"$x.LoadXml('{x}');"
+        "$x.LoadXml($env:QT_TOAST_XML);"
         "$t = New-Object Windows.UI.Notifications.ToastNotification $x;"
         "$t.Tag = 'ping'; $t.Group = 'beam';"
         f"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{AUMID}').Show($t)"
     )
     subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                   creationflags=NOWIN, timeout=20, capture_output=True)
+                   creationflags=NOWIN, timeout=20, capture_output=True, env=env)

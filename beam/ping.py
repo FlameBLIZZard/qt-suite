@@ -369,7 +369,7 @@ def api(h, method, rest, q):
             with open(p, "rb") as f:
                 return h.send(200, f.read(), "image/png", {"Cache-Control": "max-age=86400"})
         if method == "POST":
-            n = int(h.headers.get("Content-Length") or 0)
+            n = max(0, int(h.headers.get("Content-Length") or 0))
             data = h.rfile.read(n) if 0 < n < 400_000 else b""
             if not data:
                 h.drain()

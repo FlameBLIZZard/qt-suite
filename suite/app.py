@@ -227,6 +227,9 @@ def start(t):
 
 
 class H(BaseHTTPRequestHandler):
+    timeout = 60   # a client that stops mid-request can't hold a thread forever
+    server_version = "QT"
+    sys_version = ""   # no Python version in the Server header
     def log_message(self, *a):
         pass
 
@@ -243,6 +246,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -260,6 +265,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(403, {"error": "bad host"})
         u = urllib.parse.urlparse(self.path)
         p = u.path
+        if p.startswith(("/api/", "/kit-plugins/")) and self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+            return self._send(403, {"error": "cross-site"})   # e.g. an <img> on some web page poking /api/find
         if p == "/api/defaults":  # QT as the Windows default viewer (defaults.py)
             import defaults
             return self._send(200, defaults.status())
@@ -323,7 +330,7 @@ class H(BaseHTTPRequestHandler):
                 f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
             return self._send(403, {"error": "bad origin"})
         if self.path == "/api/tray/show":  # a second launch: focus the window instead of opening another
-            n = int(self.headers.get("Content-Length") or 0)
+            n = max(0, int(self.headers.get("Content-Length") or 0))
             try:
                 tid = json.loads(self.rfile.read(min(n, 4096)) or b"{}").get("id") if n else None
             except (ValueError, AttributeError):
@@ -335,8 +342,11 @@ class H(BaseHTTPRequestHandler):
             return
         parts = self.path.strip("/").split("/")
         if self.path.startswith(("/api/settings", "/api/startall", "/api/open-file", "/api/peek/", "/api/spark/", "/api/nova/", "/api/web/", "/api/guide/")):
-            n = int(self.headers.get("Content-Length") or 0)
+            n = max(0, int(self.headers.get("Content-Length") or 0))
             cap = (4 << 20) if self.path.startswith("/api/spark/") else (1 << 16)   # notes can be long
+            if n > cap:   # refuse instead of half-reading it and waiting on the rest
+                self.close_connection = True
+                return self._send(413, {"error": "too big"})
             try:
                 body = json.loads(self.rfile.read(min(n, cap)) or b"{}") if n else {}
             except ValueError:

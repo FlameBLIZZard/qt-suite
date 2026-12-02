@@ -697,8 +697,11 @@
   const WALL = [["dots", "Dots"], ["grid", "Grid"], ["lines", "Lines"], ["plain", "Plain"]];
   const lookCss = document.createElement("style"); lookCss.id = "nv-look"; document.head.append(lookCss);
   function applyLook() {
-    const a = lsGet("qt-accent", ""), w = lsGet("qt-wall", "dots");
-    lookCss.textContent = a ? `body[data-tool="home"], body[data-tool="settings"], body[data-tool="search"] { --qt-accent: ${a}; }` : "";
+    // only the swatches we offer: a restored backup file must not be able to write its own CSS into the page
+    let a = lsGet("qt-accent", ""), w = lsGet("qt-wall", "dots");
+    if (!ACC.some(([c]) => c === a)) a = "";
+    if (!WALL.some(([v]) => v === w)) w = "dots";
+    lookCss.textContent = a ?`body[data-tool="home"], body[data-tool="settings"], body[data-tool="search"] { --qt-accent: ${a}; }` : "";
     home.classList.toggle("qt-dots", w === "dots"); home.dataset.wall = w;
   }
   applyLook();

@@ -13,7 +13,10 @@ const check = (n, c) => { console.log((c ? "PASS  " : "FAIL  ") + n); if (!c) fa
   const p = await ctx.newPage();
   const errs = []; p.on("pageerror", e => errs.push(e.message));
   await p.goto(base); await p.waitForSelector(".tile"); await p.waitForTimeout(2600);
-  check("what's new (round five) shows on Home", !!(await p.$(".nv-wn")));
+  check("at most one what's new card on Home", (await p.$$(".wn")).length <= 1);
+  await p.evaluate(() => window.qtWhatsNew7(true)); await p.waitForTimeout(300);
+  check("what's new (this release) opens on demand, once", (await p.$$(".wn")).length === 1 && !!(await p.$(".l40-wn")));
+  await p.click(".l40-wn [data-l40=x]"); await p.waitForTimeout(600);
 
   await p.keyboard.press("Control+k");
   const items = async q => { await p.fill(".pal-wrap input", q); await p.waitForTimeout(350); return p.$$eval(".pal-item", x => x.map(y => ({ b: y.querySelector("b").textContent.trim(), em: (y.querySelector("em") || {}).textContent || "" }))); };

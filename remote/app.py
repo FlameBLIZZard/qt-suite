@@ -381,7 +381,7 @@ class H(BaseHTTPRequestHandler):
         elif isinstance(body, str):
             body = body.encode()
         self.send_response(code)
-        if self.command == "POST" and not getattr(self, "_consumed", True) and int(self.headers.get("Content-Length") or 0):
+        if self.command == "POST" and not getattr(self, "_consumed", True) and max(0, int(self.headers.get("Content-Length") or 0)):
             self.close_connection = True  # request body left unread: never reuse this connection
             self.send_header("Connection", "close")
         self.send_header("Content-Type", ctype)
@@ -409,7 +409,7 @@ class H(BaseHTTPRequestHandler):
         self._send(200, data, ctype, hd)
 
     def _body(self, cap=1 << 20):
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         if n > cap:
             raise ValueError("too big")
         self._consumed = True
@@ -440,7 +440,8 @@ class H(BaseHTTPRequestHandler):
             return False
         if post:
             return self.headers.get("Origin") in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")
-        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none") and \
+            self.headers.get("Origin", "-") in ("-", f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")   # Origin: null (sandboxed frame, file://) is refused too
 
     def _device(self):
         if trust.limited(self.ip, cap=12):
@@ -619,7 +620,7 @@ class H(BaseHTTPRequestHandler):
         name = "".join(c for c in name if c not in '<>:"/\\|?*' and ord(c) >= 32)[:150] or "file"
         if name.split(".")[0].strip().upper() in RESERVED:   # CON, NUL, COM1... are devices on Windows
             name = "_" + name
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
         if n <= 0 or n > (8 << 30):
             return self._send(400, {"error": "bad size"})
         folder = os.environ.get("QT_REMOTE_INBOX") or os.path.join(os.path.expanduser("~"), "Downloads", "From Remote")

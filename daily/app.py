@@ -39,6 +39,9 @@ def port_up(port):
 
 
 class H(BaseHTTPRequestHandler):
+    timeout = 60   # a client that stops mid-request can't hold a thread forever
+    server_version = "QT"
+    sys_version = ""   # no Python version in the Server header
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
@@ -49,7 +52,8 @@ class H(BaseHTTPRequestHandler):
 
     def ok_site(self):
         # browsers tag every request; anything another website triggers is refused
-        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none") and \
+            self.headers.get("Origin", "-") in ("-", f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")   # Origin: null (sandboxed frame, file://) is refused too
 
     def send(self, code, body=b"", ctype="application/json", cache=False):
         if isinstance(body, (dict, list)) or body is None:
@@ -61,6 +65,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "max-age=86400" if cache else "no-store")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:7800 http://localhost:7800")   # no clickjacking: only QT Suite may frame this
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -105,7 +111,10 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ok_host() or not self.ok_site():
             return self.send(403, {"error": "refused"})
-        n = int(self.headers.get("Content-Length") or 0)
+        n = max(0, int(self.headers.get("Content-Length") or 0))
+        if n > 1 << 16:   # bodies here are tiny JSON; don't sit waiting for megabytes
+            self.close_connection = True
+            return self.send(413, {"error": "too big"})
         try:
             body = json.loads(self.rfile.read(min(n, 1 << 16)) or b"{}") if n else {}
         except ValueError:
