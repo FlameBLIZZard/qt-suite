@@ -60,12 +60,12 @@ Name: "startup"; Description: "Start QT Suite quietly when I sign in to Windows 
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\QT Suite"; Filename: "{app}\QT Suite.exe"; WorkingDir: "{app}"; Comment: "All your QT tools in one window"
-Name: "{group}\QT Suite Help"; Filename: "{app}\QT Suite.exe"; Parameters: "--page=help"; WorkingDir: "{app}"; Comment: "Getting started, questions and a setup check"
+Name: "{group}\QT Suite"; Filename: "{app}\QT Suite.exe"; WorkingDir: "{app}"; AppUserModelID: "FlameBLIZZard.QTSuite"; Comment: "All your QT tools in one window"
+Name: "{group}\QT Suite Help"; Filename: "{app}\QT Suite.exe"; Parameters: "--page=help"; WorkingDir: "{app}"; AppUserModelID: "FlameBLIZZard.QTSuite"; Comment: "Getting started, questions and a setup check"
 Name: "{group}\Uninstall QT Suite"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\QT Suite"; Filename: "{app}\QT Suite.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\QT Suite"; Filename: "{app}\QT Suite.exe"; WorkingDir: "{app}"; AppUserModelID: "FlameBLIZZard.QTSuite"; Tasks: desktopicon
 ; the same Startup shortcut the in-app "Start with Windows" switch makes, so the two stay in sync
-Name: "{userstartup}\QT Suite"; Filename: "{app}\QT Suite.exe"; Parameters: "--no-window"; WorkingDir: "{app}"; Tasks: startup
+Name: "{userstartup}\QT Suite"; Filename: "{app}\QT Suite.exe"; Parameters: "--no-window"; WorkingDir: "{app}"; AppUserModelID: "FlameBLIZZard.QTSuite"; Tasks: startup
 
 [Run]
 Filename: "{app}\QT Suite.exe"; Description: "Open QT Suite now"; Flags: nowait postinstall skipifsilent
@@ -87,6 +87,8 @@ Type: filesandordirs; Name: "{app}\lens-pc\__pycache__"
 Type: filesandordirs; Name: "{app}\soundboard\__pycache__"
 Type: filesandordirs; Name: "{app}\space-manager\__pycache__"
 Type: filesandordirs; Name: "{app}\remote\__pycache__"
+Type: filesandordirs; Name: "{app}\suite\kit\__pycache__"
+Type: filesandordirs; Name: "{app}\party\__pycache__"
 Type: filesandordirs; Name: "{app}\runtime"
 Type: filesandordirs; Name: "{app}\suite\defaults"
 Type: files; Name: "{userstartup}\QT Suite.lnk"
