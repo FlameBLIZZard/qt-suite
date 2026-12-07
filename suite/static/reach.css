@@ -84,3 +84,6 @@ body:not([data-tool="home"]) .gm { display: none; }
 .l40-ping { animation: l40-ping .8s var(--qt-spring) both !important; }
 @keyframes l40-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--qt-accent) 70%, transparent), var(--qt-shadow); } 30% { transform: scale(1.015, .985); } 60% { transform: scale(.995, 1.01); box-shadow: 0 0 0 10px transparent, var(--qt-shadow); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .l40-ping { animation: none !important; } }
+/* a session that ends shrinks away instead of vanishing */
+.rx-sess.rx-out { animation: rx-out .4s var(--qt-ease) both; pointer-events: none; }
+@keyframes rx-out { to { opacity: 0; transform: scale(.7) rotate(4deg); filter: blur(1px); } }

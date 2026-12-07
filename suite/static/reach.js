@@ -52,11 +52,22 @@
       svc.innerHTML = `<span class="rx-pill ${ts.online ? "up" : "down"}" style="--i:0" title="${esc(ts.name)}"><i></i>🔒 Tailscale <code>${esc(ts.ip || "off")}</code></span>` +
         (d.services || []).map((s, i) => `<span class="rx-pill ${s.up ? "up" : "down"}" style="--i:${i + 1}"><i></i>${GLYPH[s.id] || "•"} ${esc(s.name)}${!s.up && (s.id === "beam" || s.id === "remote") ? ` <button class="qt-btn sm" data-start="${s.id}">Start</button>` : ""}</span>`).join("");
     }
+    // sessions are keyed: a new one pops in, one that ends shrinks out, the rest stay still (no re-animating every poll)
     const live = card.querySelector(".rx-live");
-    live.innerHTML = (d.sessions || []).map((s, i) => `<span class="rx-sess" style="--i:${i}"><i class="rx-wave" aria-hidden="true"></i>${GLYPH[s.service] || "•"} <b>${esc(s.from)}</b> on ${esc(s.label)}${s.tailnet ? "" : ' <em title="Not through Tailscale">LAN</em>'}</span>`).join("");
-    live.hidden = !nSess;
+    const want = new Map((d.sessions || []).map(s => [s.service + "|" + s.from + "|" + s.label, s]));
+    [...live.children].forEach(el => { if (!want.has(el.dataset.k) && !el.classList.contains("rx-out")) { el.classList.add("rx-out"); setTimeout(() => el.remove(), 420); } });
+    const have = new Set([...live.children].filter(el => !el.classList.contains("rx-out")).map(el => el.dataset.k));
+    let n = 0;
+    want.forEach((s, k) => {
+      if (have.has(k)) return;
+      const el = document.createElement("span"); el.className = "rx-sess"; el.dataset.k = k; el.style.setProperty("--i", n++);
+      el.innerHTML = `<i class="rx-wave" aria-hidden="true"></i>${GLYPH[s.service] || "•"} <b>${esc(s.from)}</b> on ${esc(s.label)}${s.tailnet ? "" : ' <em title="Not through Tailscale">LAN</em>'}`;
+      live.append(el);
+    });
+    if (nSess) live.hidden = false; else setTimeout(() => { if (!live.querySelector(".rx-sess:not(.rx-out)")) live.hidden = true; }, 430);
     const dev = card.querySelector(".rx-dev");
-    dev.innerHTML = (ts.devices || []).slice(0, 8).map((v, i) => `<span class="rx-d ${v.online ? "on" : ""}" style="--i:${i}" title="${esc(v.ip)}">${OSI[v.os] || "🔹"} ${esc(v.name)}<small>${v.online ? "online" : esc(ago(v.seen) || "offline")}</small></span>`).join("");
+    const dh = (ts.devices || []).slice(0, 8).map((v, i) => `<span class="rx-d ${v.online ? "on" : ""}" style="--i:${i}" title="${esc(v.ip)}">${OSI[v.os] || "🔹"} ${esc(v.name)}<small>${v.online ? "online" : esc(ago(v.seen) || "offline")}</small></span>`).join("");
+    if (dev.dataset.h !== dh) { dev.dataset.h = dh; dev.innerHTML = dh; }
   }
 
   function diffSessions(d) {
