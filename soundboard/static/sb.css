@@ -250,3 +250,8 @@ body:has(.stopall.live) .brand .mark { animation: markBeat .5s ease-in-out infin
 
 /* loop 30: a closed panel is just its title bar (the hidden content slot still took a flex gap) */
 details.panel:not([open]) { gap: 0; }
+
+/* 30-round loop: narrow windows. The status line ("Live - sending to ...") didn't shrink, so it ran under Stop all. */
+.brand > div { min-width: 0; }
+.top .stopall { flex: none; }
+@media (max-width: 420px) { .top .stopall { padding: 11px 14px; } .brand h1 { font-size: 22px; } }

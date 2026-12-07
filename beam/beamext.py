@@ -9,6 +9,7 @@ import time
 import dailylink
 import kharchasync
 import lenslink
+import phonebackup  # weekly phone backup + restore view
 import ping  # phone notifications on the PC
 import vault
 
@@ -21,6 +22,7 @@ def init(app):
     vault.init()
     kharchasync.init()
     lenslink.init()
+    phonebackup.init(app)
     ping.init()
     ping.toast_hook = ping_toast
 
@@ -33,6 +35,12 @@ def route(h, method, path, q):
         return True
     if path.startswith("/api/notify"):
         ping.api(h, method, path[11:].strip("/"), q)
+        return True
+    if method == "GET" and path in ("/backup", "/backup/"):
+        h.static("backup.html")
+        return True
+    if path.startswith("/api/backup"):
+        phonebackup.api(h, method, path[11:].strip("/"), q, APP)
         return True
     if method == "GET" and path in ("/kharcha", "/kharcha/"):
         h.static("kharcha.html")
@@ -144,9 +152,9 @@ def api_kharcha(h, method, rest, q):
     if method == "POST" and rest == "sync":
         dev = APP.device_name(h.headers.get("User-Agent"), h.local)
         res = kharchasync.sync(h.body_json(), dev)
-        port = h.server.server_address[1]
+        port = int(APP.CFG["port"])
         res["pc"] = APP.socket.gethostname()
-        res["urls"] = [f"http://{ip}:{port}/?k={APP.CFG['key']}" for ip in APP.lan_ips()]
+        res["urls"] = [f"http://{ip}:{port}/?k={APP.CFG['key']}" for ip in APP.lan_ips()] + [f"http://127.0.0.1:{APP.USB_PORT}/?k={APP.CFG['key']}"]
         return h.json(res)
     if method == "GET" and not rest:
         snap = kharchasync.snapshot() or {}
