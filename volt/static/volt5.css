@@ -1,0 +1,8 @@
+/* VOLT 3.3: send-to-phone button */
+.acts .tophone { position: relative; }
+.acts .tophone.fly svg { animation: v5-fly .8s var(--spring, cubic-bezier(.34,1.8,.5,1)); }
+.acts .tophone.sent { color: var(--qt-ok, #5dff9c); }
+.acts .tophone.sent::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 2px solid currentColor; animation: v5-ring .7s ease-out both; pointer-events: none; }
+@keyframes v5-fly { 0% { transform: none; } 30% { transform: translateY(3px) scale(1.1, .85); } 60% { transform: translateY(-7px) rotate(-8deg); } 100% { transform: none; } }
+@keyframes v5-ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .acts .tophone svg, .acts .tophone::after { animation: none !important; } }

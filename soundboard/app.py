@@ -816,7 +816,13 @@ class App:
             self.frame(time.monotonic())
         except Exception:
             traceback.print_exc()
-        self.root.after(FRAME_MS, self.tick)
+        # hidden in the tray (QT Suite starts it --hidden): nothing to animate, so wake 10x a second, not 30
+        # (still quick for web-page and hotkey presses; hotkeys don't go through this loop at all)
+        try:
+            hidden = self.root.state() == "withdrawn"
+        except Exception:
+            hidden = False
+        self.root.after(100 if hidden else FRAME_MS, self.tick)
 
     def frame(self, t):
         self.web.drain()

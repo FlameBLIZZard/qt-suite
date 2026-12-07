@@ -1,0 +1,21 @@
+/* Phone backup card on the Beam page (backuplink.js). */
+.bk-link { --bk: #b8f5ff; }
+.bk-link .card-h h2::before { content: ""; display: inline-block; width: 12px; height: 10px; border: 3px solid var(--bk); border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+.bk-link .bk-text { margin: 0 0 12px; color: var(--muted, #b6aea3); font-size: 13.5px; line-height: 1.45; }
+.bk-link .bk-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.bk-link .btn.primary { background: var(--bk); color: #16141a; }
+.bk-link .bk-bar { height: 12px; border-radius: 99px; border: var(--qt-border, 2.5px solid #000); background: var(--qt-well, #0f0e12); overflow: hidden; margin: 0 0 12px; }
+.bk-link .bk-bar i { display: block; height: 100%; width: 3%; background: repeating-linear-gradient(-45deg, var(--bk) 0 8px, #8fe6f5 8px 16px); background-size: 22px 22px;
+  animation: bkrun .8s linear infinite; transition: width .6s cubic-bezier(.2, .9, .2, 1); }
+@keyframes bkrun { to { background-position: 22px 0; } }
+.bk-link .bk-warn { margin: 0 0 12px; padding: 9px 11px; border: 2px solid #000; border-radius: 10px; background: #2b2619; color: #ffc93d; font-size: 13px; cursor: pointer; }
+.bk-link .bk-opts { margin-top: 12px; padding-top: 12px; border-top: 2px dashed #2c2833; animation: bkdrop .35s cubic-bezier(.34, 1.8, .5, 1); }
+.bk-link .bk-lbl { font: 600 11px var(--qt-mono, monospace); letter-spacing: .1em; text-transform: uppercase; color: #7d766e; margin: 8px 0 6px; }
+.bk-link .bk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.bk-link .bk-chip, .bk-link select { padding: 6px 10px; border: 2px solid #000; border-radius: 99px; background: #2c2833; color: #fff8ec; font: 600 12.5px var(--qt-font, sans-serif);
+  box-shadow: 2px 2px 0 #000; transition: transform .18s cubic-bezier(.34, 1.8, .5, 1); }
+.bk-link .bk-chip:active { transform: scale(.94); }
+.bk-link .bk-chip.on { background: var(--bk); color: #16141a; }
+.bk-link .bk-opts > .btn { margin-top: 8px; }
+@keyframes bkdrop { from { opacity: 0; transform: translateY(-6px); } }
+.bk-link [hidden] { display: none !important; }

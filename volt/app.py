@@ -1202,6 +1202,27 @@ def clear():
     return jsonify(ok=True)
 
 
+@app.route("/api/tophone/<jid>", methods=["POST"])
+def to_phone(jid):
+    """Put a finished download at the top of Beam's shared list, so the phone can grab it (Beam on this PC, port 7788)."""
+    j = JOBS.get(jid)
+    if not j or not j.get("file") or not os.path.isfile(j["file"]):
+        return jsonify(error="That file was moved or deleted."), 404
+    if not beam_up():
+        return jsonify(error="Beam isn't running. Start it in QT Suite, then try again."), 503
+    req = urllib.request.Request("http://127.0.0.1:7788/api/pc/share", data=json.dumps({"paths": [j["file"]]}).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            items = json.loads(r.read() or b"{}").get("items") or []
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        return jsonify(error=f"Beam didn't take it ({e})"), 502
+    if not items:
+        return jsonify(error="Beam didn't take it"), 502
+    j["phone_at"] = time.time()
+    return jsonify(ok=True, name=items[0].get("name"))
+
+
 @app.route("/api/file/<jid>")
 def get_file(jid):
     j = JOBS.get(jid)

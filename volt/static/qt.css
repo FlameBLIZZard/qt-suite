@@ -7,7 +7,7 @@
 :root {
   /* tool accents */
   --qt-beam: #c6ff3d; --qt-launchpad: #4dc3ff; --qt-volt: #ffc93d; --qt-soundboard: #ff5fa2;
-  --qt-inkmotion: #b28bff; --qt-kharcha: #5dffb0; --qt-lens: #ff8a3d; --qt-apks: #ff8a3d; --qt-pixlab: #ff6b4a; --qt-burrow: #2ee6d6; --qt-space: #7d9bff; --qt-daily: #ff9de2; --qt-ping: #ff4d5e;
+  --qt-inkmotion: #b28bff; --qt-kharcha: #5dffb0; --qt-lens: #ff8a3d; --qt-apks: #ff8a3d; --qt-pixlab: #ff6b4a; --qt-burrow: #2ee6d6; --qt-space: #7d9bff; --qt-daily: #ff9de2; --qt-ping: #ff4d5e; --qt-backup: #b8f5ff;
   --qt-pictures: #ffd84d; --qt-player: #ff3dd6; --qt-reader: #e8d9b5; --qt-code: #a0e8ff; --qt-archive: #d9a066; --qt-surf: #3d8bff; --qt-remote: #ff5ac8; --qt-party: #d65bff;
   --qt-accent: var(--qt-beam);
   --qt-on-accent: #16141a;
@@ -40,6 +40,7 @@
 [data-tool="space"] { --qt-accent: var(--qt-space); }
 [data-tool="daily"] { --qt-accent: var(--qt-daily); }
 [data-tool="ping"] { --qt-accent: var(--qt-ping); }
+[data-tool="backup"] { --qt-accent: var(--qt-backup); }
 [data-tool="soundboard"] { --qt-accent: var(--qt-soundboard); }
 [data-tool="inkmotion"] { --qt-accent: var(--qt-inkmotion); }
 [data-tool="kharcha"] { --qt-accent: var(--qt-kharcha); }

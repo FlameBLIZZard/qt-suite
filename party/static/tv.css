@@ -173,3 +173,20 @@ body.tv { display: grid; grid-template: auto 1fr / 1fr auto; height: 100vh; over
 .ptable .row .t { font: 400 1.3em var(--qt-display); min-width: 3em; text-align: right; }
 .pbtns { display: flex; gap: .8em; margin-top: 1em; flex-wrap: wrap; }
 .pbtns .qt-btn { font-size: 1em; padding: .7em 1.1em; }
+
+/* 30-round loop: the big screen in a narrow window (QT Suite at half width, a laptop snapped to one side).
+   The TV layout needs ~900px; below that the lobby stacks and the stage scrolls instead of cutting off the right side. */
+@media (max-width: 760px) {
+  body.tv { font-size: 15px; grid-template: auto 1fr / 1fr; }
+  .side, .side.on { display: none; }
+  .bar { flex-wrap: wrap; padding: .6em .9em; gap: .6em; }
+  .bar-mid { order: 3; flex-basis: 100%; justify-content: flex-start; }
+  .stage { overflow-y: auto; overflow-x: hidden; padding: 1em; }
+  .lobby { grid-template-columns: minmax(0, 1fr); gap: 1.2em; flex: none; }
+  .joincard { transform: none; }
+  .joincard .qr { max-width: 240px; }
+  .crowd { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .pl .av { width: 22vw; max-width: 90px; }
+  .games, .opts, .podium { grid-template-columns: minmax(0, 1fr); }
+  .podium { overflow: visible; }
+}

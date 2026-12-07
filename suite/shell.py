@@ -117,21 +117,33 @@ def arrange(rows, show_all=False):
 
 # ------------------------------------------------------- start with the hub ---
 def boot():
-    """Called once when the hub starts: bring up the person's start-with-hub tools."""
+    """Called once when the hub starts: bring up the person's start-with-hub tools.
+    Right after Windows starts, a tool can fail to come up (disk, network or Tailscale still waking), so tools that
+    aren't answering get two more tries, 20 s and 60 s later; only a tool still down after that is logged as failed."""
     def run():
         time.sleep(1.0)
-        done = set()
-        for tid in settings()["boot"]:
-            t = next((x for x in TOOLS if x["id"] == tid), None)
-            if not t or t["kind"] != "web" or t["port"] in done:
-                continue
-            done.add(t["port"])
-            expect(t["id"], "start")
-            try:
-                _start(t)
-            except Exception as e:  # one broken tool must not stop the rest
-                log(t["id"], "fail", str(e)[:120])
-    threading.Thread(target=run, daemon=True).start()
+        for attempt, wait in enumerate((0, 20, 60)):
+            time.sleep(wait)
+            done, missing = set(), []
+            for tid in settings()["boot"]:
+                t = next((x for x in TOOLS if x["id"] == tid), None)
+                if not t or t["kind"] != "web" or t["port"] in done:
+                    continue
+                done.add(t["port"])
+                if _port_up(t["port"]):
+                    continue
+                expect(t["id"], "start")
+                try:   # one broken tool must not stop the rest
+                    ok, msg = _start(t)
+                except Exception as e:
+                    ok, msg = False, str(e)[:120]
+                if not ok or not _port_up(t["port"]):
+                    missing.append(tid)
+                    if attempt == 2:
+                        log(t["id"], "fail", "didn't start with the hub: " + (msg or "not answering"))
+            if not missing:
+                break
+    threading.Thread(target=run, name="qt-boot", daemon=True).start()
 
 
 def start_many(ids):

@@ -230,7 +230,7 @@ function buildItem(it) {
   }
   const fromPC = it.from === 'PC';
   const sub = `<span class="tag ${fromPC ? 'pc' : 'ph'}">${fromPC ? 'from PC' : 'from ' + esc(it.from)}</span>` +
-    `${fmtBytes(it.size)}${isDir ? ' · ' + it.count + ' files' : ''} · ${ago(it.added)}`;
+    [fmtBytes(it.size), isDir ? it.count + ' files' : '', ago(it.added)].filter(Boolean).map((t, i) => `<span class="nw">${i ? '· ' : ''}${t}</span>`).join(' ');
   const meta = el('div', 'meta', `<div class="name" title="${esc(it.name)}">${esc(it.name)}</div><div class="sub">${sub}</div>`);
   const acts = el('div', 'acts');
   if (isDir) {
