@@ -1,24 +1,25 @@
 "use strict";
 /* QT Suite loop-40 layer (Dec 2026): one "What's new" card for this release, squashy switches, bumping hero numbers,
-   phone tab-strip edge. Loaded last. Seen state: localStorage qt-new-v7. */
+   phone tab-strip edge. Loaded last. Seen state: localStorage qt-new-v8. */
 (() => {
   const RM = matchMedia("(prefers-reduced-motion: reduce)");
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const OLD = ["qt-new-v4", "qt-new-v5", "qt-new-v6"];
-  const KEY = "qt-new-v7";
+  const OLD = ["qt-new-v4", "qt-new-v5", "qt-new-v6", "qt-new-v7"];
+  const KEY = "qt-new-v8";
 
   /* ---------- What's new: one card. Older layers each had their own card on a timer, and they replaced each
      other on screen (the card popped in up to four times and the page jumped). While this one is unseen, the
      older ones count as seen, so only this card shows. ---------- */
-  const NEW = [
-    ["🛡", "Phone messages stay text", "A notification with curly quotes in it could sneak a command into the Windows pop-up. Messages now never touch a command line.", null, 1],
-    ["🛡", "Tighter guards everywhere", "Every tool now turns away other web sites, sandboxed frames and look-alike addresses, Party included.", null, 1],
-    ["🧱", "No stuck connections", "A request that stops halfway can't tie up a tool any more, and oversized ones get refused straight away.", null, 1],
-    ["🧩", "Tidier tiles", "Uptime and memory no longer sit on top of the Running badge in narrow tiles.", () => { const t = document.getElementById("tiles"); t && t.scrollIntoView({ behavior: RM.matches ? "auto" : "smooth", block: "start" }); }],
-    ["✨", "More squash", "Switches stretch while you hold them, the numbers up top bounce when a tool starts or stops, Help buttons sit in a row.", () => show("settings")],
-    ["📱", "Phone strip hint", "On a phone, the tool strip fades at the edge so you can tell there are more tools to swipe to.", null],
+  const go = id => () => { const t = document.getElementById(id); if (!t) return; t.scrollIntoView({ behavior: RM.matches ? "auto" : "smooth", block: "center" }); t.classList.remove("l40-ping"); void t.offsetWidth; t.classList.add("l40-ping"); };
+  const NEW = [   // 30-round loop, Dec 2026
+    ["🎮", "Game mode", "While a full-screen game runs, pop-ups wait, Toolkit hotkeys let go and background jobs pause. Beam, Sunshine and Remote keep running.", go("gamemode")],
+    ["📡", "Who's connected", "A Remote access card shows the laptop and phone ways in, who is on right now, and starts anything that's off.", go("reach")],
+    ["📲", "Send to PC from any app", "Beam 1.9 on the phone: share anything to 'Send to PC', or tap the Quick Settings tile to send your last screenshot.", null],
+    ["⚡", "VOLT to phone", "A finished download has a phone button that hands it straight to Beam.", () => show("volt")],
+    ["♻", "Back after a restart", "Start-with-hub tools that fail to come up right after Windows starts get two more tries.", null],
+    ["📈", "Kharcha month pace", "Kharcha 1.4.1 draws where the month lands at today's rate, next to your budget.", null],
   ];
   if (!lsGet(KEY, false)) OLD.forEach(k => lsSet(k, true));
 

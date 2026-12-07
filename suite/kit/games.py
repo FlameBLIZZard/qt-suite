@@ -330,8 +330,10 @@ def _watch_deals():
 
 @kit.hub_get("/api/kit/deals")
 def _deals(q):
-    if not DEALS["data"] or time.time() - DEALS["t"] > 3600 or (q.get("fresh") or ["0"])[0] == "1":
-        fetch_deals()
+    empty = DEALS["data"] and not any(DEALS["data"].get(k) for k in ("steam", "epic", "epic_next", "cheap"))
+    stale = time.time() - DEALS["t"] > (120 if empty else 3600)   # all three stores failed (offline): try again soon
+    if (not DEALS["data"] or stale or (q.get("fresh") or ["0"])[0] == "1") and not (DEALS.get("busy") and DEALS["data"]):
+        fetch_deals()   # while one fetch runs, others get the last list instead of starting three more
     return 200, dict(DEALS["data"] or {}, t=DEALS["t"], watch=common.load("deals", {"watch": []})["watch"])
 
 

@@ -392,6 +392,14 @@ def add_clip(text):
     _clips["list"] = lst[:25]
 
 
+def _gaming():
+    try:
+        import gamemode
+        return gamemode.S["active"]
+    except Exception:
+        return False
+
+
 def _clip_loop():
     u = ctypes.windll.user32
     while True:
@@ -401,7 +409,7 @@ def _clip_loop():
             if seq == _clips["seq"]:
                 continue
             _clips["seq"] = seq
-            if _clips["paused"]:
+            if _clips["paused"] or _gaming():
                 continue
             t = _clip_text()
             if t:

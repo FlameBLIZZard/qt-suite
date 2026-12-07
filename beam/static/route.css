@@ -1,0 +1,20 @@
+/* Beam route badge (route.js) */
+.link-chip .route { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px 2px 6px; border-radius: 999px;
+  background: var(--qt-ink, #000); color: var(--qt-accent, #c6ff3d); font: 700 11px var(--qt-mono, monospace); letter-spacing: .02em;
+  animation: route-in .55s .2s cubic-bezier(.34,1.8,.5,1) both; }
+.link-chip .route svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.link-chip .route-ts svg { fill: currentColor; stroke: none; }
+.link-chip .route-ts { color: #b8a6ff; }
+.link-chip .route-usb { color: #ffc93d; }
+.link-chip .route-wifi svg path { animation: route-wave 2.4s ease-in-out infinite; }
+.link-chip .route-wifi svg path:nth-child(2) { animation-delay: .15s; }
+.link-chip .route-wifi svg path:nth-child(3) { animation-delay: .3s; }
+.link-chip .route-ts svg circle:first-child, .link-chip .route-ts svg circle:nth-child(3) { animation: route-blink 1.8s ease-in-out infinite; }
+.link-chip .route-ts svg circle:nth-child(3) { animation-delay: .9s; }
+.link-chip .route-usb svg { animation: route-plug 2.2s cubic-bezier(.34,1.8,.5,1) infinite; }
+.link-chip:not(.on) .route { opacity: .45; filter: grayscale(1); }
+@keyframes route-in { from { opacity: 0; transform: scale(.4) rotate(-12deg); } }
+@keyframes route-wave { 0%, 60%, 100% { opacity: 1; } 30% { opacity: .3; } }
+@keyframes route-blink { 50% { opacity: .35; } }
+@keyframes route-plug { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .link-chip .route, .link-chip .route * { animation: none !important; } }

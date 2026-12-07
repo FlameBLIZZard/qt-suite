@@ -66,7 +66,7 @@
   const PRESETS = [
     ["all", "Everything", "⚡", null],
     ["basics", "The basics", "🧰", ["daily", "burrow", "volt", "surf", "pictures", "player", "reader", "code", "archive"]],
-    ["phone", "Phone + PC", "📱", ["beam", "kharcha", "ping", "lens", "daily", "burrow", "pictures", "player", "apks"]],
+    ["phone", "Phone + PC", "📱", ["beam", "kharcha", "ping", "backup", "lens", "daily", "burrow", "pictures", "player", "apks"]],
     ["files", "Files + media", "🗂", ["burrow", "pictures", "player", "reader", "code", "archive", "space", "surf", "volt"]],
     ["make", "Make stuff", "🎨", ["inkmotion", "pixlab", "soundboard", "volt", "pictures", "player"]],
     ["play", "Games + fun", "🎮", ["launchpad", "party", "soundboard", "player", "volt", "surf"]],

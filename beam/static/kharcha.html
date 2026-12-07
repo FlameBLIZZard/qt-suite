@@ -86,6 +86,10 @@ body.calm .card, body.calm .bar i, body.calm .week .b, body.calm .gbar i { anima
 .v.pop { animation: vpop .5s var(--qt-spring); }
 @keyframes vpop { 40% { transform: scale(1.08); } }
 kbd { font: 600 11px var(--qt-mono); border: 1.5px solid var(--qt-ink); border-radius: 5px; padding: 1px 5px; background: var(--qt-well); }
+/* phones: big numbers shrink to fit their card instead of breaking "+ ₹10,000" over two lines */
+.v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td.num, td.muted { white-space: nowrap; }
+@media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } td { padding: 9px 4px; } .grid { gap: 12px; } .card { padding: 14px; container-type: inline-size; } .v { font-size: clamp(18px, 15.5cqi, 34px); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
