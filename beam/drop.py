@@ -86,6 +86,12 @@ def volt(path, body=None, timeout=30):
 
 
 def volt_up():
+    # a closed localhost port costs ~2 s on Windows (SYN retries); the phone asks this on every connect
+    import socket
+    try:
+        socket.create_connection(("127.0.0.1", int(VOLT_PORT)), 0.3).close()
+    except OSError:
+        return False
     try:
         return "ytdlp" in volt("/api/status", timeout=3)
     except Exception:
