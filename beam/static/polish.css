@@ -74,3 +74,10 @@ a.icon-btn.dl-go svg{animation:dlgo .55s var(--qt-ease)}
   a.icon-btn.dl-go svg,.round.big.playing{animation:none!important}
   .ink-burst{display:none}
 }
+
+/* 30-round loop: on phones the item line breaks between whole pieces, never inside "23.7 MB" or a date */
+.sub .nw{white-space:nowrap}
+.grid.phone .it .sub{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px}
+.grid.phone .it .sub .tag{margin-right:0}
+/* 30-round loop: on a phone with bigger system text, "Text / link" got cut; the three pick buttons now share space by their label length */
+@media (max-width:460px){.btns{gap:6px}.btns .btn{flex:1 1 auto;padding:11px 8px;gap:6px;white-space:nowrap}.btns .btn svg{width:18px;height:18px;flex:none}}

@@ -25,6 +25,8 @@ import web  # Surf web browser: frame check, Lite proxy, pop out (web.py)
 import guide  # first-run welcome, tour, help, checklist, setup doctor (guide.py)
 import taskbar  # own taskbar button + icon instead of grouping under Edge (taskbar.py)
 import kit  # Toolkit: 32 extra features + phone link (kit/, own files)
+import gamemode  # 30-round layer: steps aside while you game (gamemode.py)
+import reach  # 30-round layer: remote access status, who's connected (reach.py)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 QT = os.path.dirname(HERE)
@@ -74,6 +76,9 @@ TOOLS = [
      "dir": "beam", "cmd": [PYW, "app.py"], "env": {"BEAM_NO_BROWSER": "1"}},
     {"id": "ping", "name": "Ping", "kind": "web", "port": 7788, "path": "/notify", "tag": "Phone alerts",
      "blurb": "Your phone's notifications on the PC. Read, reply, dismiss and tap actions, over Wi-Fi or Tailscale.",
+     "dir": "beam", "cmd": [PYW, "app.py"], "env": {"BEAM_NO_BROWSER": "1"}},
+    {"id": "backup", "name": "Backup", "kind": "web", "port": 7788, "path": "/backup", "tag": "Phone backup",
+     "blurb": "Your phone copied to this PC every week by Beam: browse it, see what changed and send files back.",
      "dir": "beam", "cmd": [PYW, "app.py"], "env": {"BEAM_NO_BROWSER": "1"}},
     {"id": "remote", "name": "Remote", "kind": "web", "port": 7802, "tag": "Remote desktop",
      "blurb": "See and control this PC from your laptop or phone over Tailscale, and open your other PCs from here.",
@@ -299,6 +304,12 @@ class H(BaseHTTPRequestHandler):
             r = guide.route_get(p, urllib.parse.parse_qs(u.query))
             if r:
                 return self._send(*r)
+        if p == "/api/game":  # game mode (gamemode.py)
+            return self._send(200, gamemode.status())
+        if p.startswith("/api/reach/"):  # 30-round layer (reach.py)
+            r = reach.route_get(p, urllib.parse.parse_qs(u.query))
+            if r:
+                return self._send(*r)
         if p.startswith("/api/web/"):  # Surf browser (web.py)
             if self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
                 return self._send(403, {"error": "cross-site"})
@@ -341,7 +352,7 @@ class H(BaseHTTPRequestHandler):
         if kit.post(self):  # Toolkit /api/kit/* (kit/__init__.py)
             return
         parts = self.path.strip("/").split("/")
-        if self.path.startswith(("/api/settings", "/api/startall", "/api/open-file", "/api/peek/", "/api/spark/", "/api/nova/", "/api/web/", "/api/guide/")):
+        if self.path.startswith(("/api/settings", "/api/startall", "/api/open-file", "/api/peek/", "/api/spark/", "/api/nova/", "/api/web/", "/api/guide/", "/api/reach/", "/api/game")):
             n = max(0, int(self.headers.get("Content-Length") or 0))
             cap = (4 << 20) if self.path.startswith("/api/spark/") else (1 << 16)   # notes can be long
             if n > cap:   # refuse instead of half-reading it and waiting on the rest
@@ -352,7 +363,7 @@ class H(BaseHTTPRequestHandler):
             except ValueError:
                 body = {}
             body = body if isinstance(body, dict) else {}
-            route = guide.route_post if self.path.startswith("/api/guide/") else web.route_post if self.path.startswith("/api/web/") else viewer.post if self.path.startswith("/api/peek/") else nova.route_post if self.path.startswith("/api/nova/") else spark.route_post if self.path.startswith("/api/spark/") else shell.route_post
+            route = (lambda pp, b: gamemode.set_mode(b.get("mode")) if pp == "/api/game" else None) if self.path.split("?")[0] == "/api/game" else (lambda pp, b: reach.route_post(pp, b, lambda i: start(BY_ID[i]))) if self.path.startswith("/api/reach/") else guide.route_post if self.path.startswith("/api/guide/") else web.route_post if self.path.startswith("/api/web/") else viewer.post if self.path.startswith("/api/peek/") else nova.route_post if self.path.startswith("/api/nova/") else spark.route_post if self.path.startswith("/api/spark/") else shell.route_post
             r = route(self.path.split("?")[0], body)
             if r:
                 return self._send(*r)
@@ -395,6 +406,27 @@ class H(BaseHTTPRequestHandler):
         return self._send(404, {"error": "not found"})
 
 
+def _game_hooks():
+    """What game mode switches off and back on (gamemode.py). Beam, Sunshine, QT Remote, Tailscale: never touched."""
+    def hotkeys(on):   # free the keys for the game
+        from kit import meta
+        if meta.HK.get("mgr"):
+            meta.HK["mgr"].set({}) if on else meta.apply_keys()
+    gamemode.on_change(hotkeys)
+    wall = {}
+    def wallpaper(on):   # the live wallpaper is a whole Edge renderer: stop it, bring it back after
+        from kit import desk
+        if on:
+            st = desk.common.load("wallpaper", {"on": False})
+            if st.get("on") and desk.WALL.get("hwnd"):
+                wall.update(scene=st.get("scene", "ink"), file=st.get("file", ""))
+                desk.wall_stop()
+        elif wall:
+            desk.wall_start(wall.get("scene", "ink"), wall.get("file", ""))
+            wall.clear()
+    gamemode.on_change(wallpaper)
+
+
 def open_window(url):
     for edge in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                  r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
@@ -424,6 +456,8 @@ def main():
     nova.init()
     web.init(PORT)
     kit.init(PORT)
+    gamemode.init()
+    _game_hooks()
     shell.boot()
     if "QT_SUITE_PORT" not in os.environ or os.environ.get("QT_SUITE_TRAY") == "1":  # test hubs stay out of the tray
         tray.start(PORT, open_window)

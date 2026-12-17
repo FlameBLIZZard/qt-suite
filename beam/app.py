@@ -33,6 +33,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import drop  # noqa: E402
 import beamext  # noqa: E402  Clipvault + Kharcha link
 import pccontrol  # noqa: E402
+import usblink  # noqa: E402  phone on a USB cable (adb reverse)
+
+USB_PORT = int(os.environ.get("BEAM_USB_PORT", "7787"))
 
 VERSION = "1.2.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -726,7 +729,7 @@ class Handler(BaseHTTPRequestHandler):
             drops = drop.listing()
             remotes = sorted(set(REMOTE_PEERS.values()))
             rev = REV[0]
-        port = self.server.server_address[1]
+        port = int(CFG["port"])
         ips = lan_ips()
         self.json({
             "rev": rev, "version": VERSION, "you": device_name(self.headers.get("User-Agent"), self.local),
@@ -744,7 +747,7 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and rest == "hosts":
             # every address this PC answers on (home Wi-Fi first, Tailscale after), so the
             # phone app can fall back to Tailscale when it's away from home
-            return self.json({"hosts": lan_ips(), "port": self.server.server_address[1],
+            return self.json({"hosts": lan_ips(), "port": int(CFG["port"]), "usb": USB_PORT,
                               "pc": socket.gethostname(), "version": VERSION, "volt": drop.volt_up()})
         if method == "GET" and not rest:
             return self.json({"drops": drop.listing()})
@@ -1284,6 +1287,9 @@ def tick():
             bump()
 
 
+BACKGROUND = "--background" in sys.argv   # started at Windows login: no browser tab
+
+
 def main():
     load_state()
     drop.init(sys.modules[__name__])
@@ -1293,12 +1299,14 @@ def main():
         srv = Server(("0.0.0.0", port), Handler)
     except OSError:
         print(f"[beam] Port {port} is busy. Beam is probably already running.")
-        if CFG.get("open_browser"):
+        if CFG.get("open_browser") and not BACKGROUND:
             import webbrowser
             webbrowser.open(f"http://127.0.0.1:{port}/")
         return
     threading.Thread(target=tick, daemon=True).start()
     threading.Thread(target=clip_watch, daemon=True).start()
+    if USB_PORT and USB_PORT != port:
+        usblink.start(sys.modules[__name__], Server, Handler, USB_PORT)
     print(f"\n  BEAM {VERSION}  -  big file sharing over your Wi-Fi\n")
     print(f"  On this PC : http://127.0.0.1:{port}/")
     for ip in lan_ips():
@@ -1307,7 +1315,7 @@ def main():
     print("\n  If the phone can't connect, allow Python through Windows Firewall")
     print("  (Private networks) and make sure both are on the same Wi-Fi.")
     print("  Keep this window open. Close it to stop Beam.\n")
-    if CFG.get("open_browser") and not os.environ.get("BEAM_NO_BROWSER"):
+    if CFG.get("open_browser") and not os.environ.get("BEAM_NO_BROWSER") and not BACKGROUND:
         import webbrowser
         threading.Timer(0.6, lambda: webbrowser.open(f"http://127.0.0.1:{port}/")).start()
     try:

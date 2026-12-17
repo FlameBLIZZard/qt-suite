@@ -22,9 +22,14 @@ _last = 0.0
 enabled = os.name == "nt" and not os.environ.get("BEAM_NO_TOAST")
 
 
+def gaming():
+    """QT Suite's game mode is on (suite/gamemode.py writes this flag): the phone notification waits in Ping."""
+    return os.path.exists(os.path.join(os.environ.get("LOCALAPPDATA", ""), "QT Suite", "gamemode.flag"))
+
+
 def show(n):
     global _worker
-    if not enabled:
+    if not enabled or gaming():
         return
     with _lock:
         _queue.append(n)

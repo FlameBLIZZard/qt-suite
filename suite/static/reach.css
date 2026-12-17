@@ -1,0 +1,89 @@
+/* QT Suite 30-round layer (Dec 2026): Remote access card + who's connected. Loaded last. */
+.rx { margin: 0 0 22px; padding: 14px 16px; animation: qt-rise .45s var(--qt-ease) both; --rx: var(--qt-ok); }
+.rx[data-state="warn"] { --rx: var(--qt-warn); }
+.rx[data-state="bad"] { --rx: var(--qt-bad); }
+.rx-head { display: flex; align-items: center; gap: 10px; }
+.rx-fold { all: unset; cursor: pointer; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; border-radius: var(--qt-r-sm); }
+.rx-fold:focus-visible { outline: 2.5px solid var(--qt-accent); outline-offset: 4px; }
+.rx-fold > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.rx-fold b { font-size: 17px; letter-spacing: .01em; }
+.rx-sum { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .3s; }
+.rx[data-state="bad"] .rx-sum { color: var(--qt-bad); }
+
+/* the beacon: a dot that sends out rings while things are fine, wobbles when they're not */
+.rx-beacon { position: relative; width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
+.rx-beacon i { width: 12px; height: 12px; border-radius: 50%; background: var(--rx); border: 2px solid var(--qt-ink); transition: background .4s; z-index: 1; }
+.rx-beacon::before, .rx-beacon::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--rx); opacity: 0; }
+.rx:not([data-state="bad"]) .rx-beacon::before { animation: rx-ring 2.4s var(--qt-ease) infinite; }
+.rx:not([data-state="bad"]) .rx-beacon::after { animation: rx-ring 2.4s 1.2s var(--qt-ease) infinite; }
+.rx[data-state="bad"] .rx-beacon i, .rx[data-state="warn"] .rx-beacon i { animation: rx-wob 1.6s var(--qt-spring) infinite; }
+@keyframes rx-ring { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.7); opacity: 0; } }
+@keyframes rx-wob { 0%, 70%, 100% { transform: none; } 78% { transform: scale(1.3, .8); } 88% { transform: scale(.9, 1.15); } }
+
+.rx-re.rx-spin { animation: rx-spin .6s var(--qt-spring); }
+@keyframes rx-spin { to { transform: rotate(360deg); } }
+.rx.rx-busy .rx-beacon i { filter: brightness(1.4); }
+
+.rx-body { display: grid; gap: 10px; margin-top: 12px; overflow: hidden; transition: grid-template-rows .4s var(--qt-ease), margin .3s, opacity .3s; grid-template-rows: auto auto auto; }
+.rx.folded .rx-body { display: none; }
+.rx-svc, .rx-live, .rx-dev { display: flex; flex-wrap: wrap; gap: 8px; }
+.rx-pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px; background: var(--qt-chip); border: var(--qt-border); border-radius: 999px; font-size: 13px; font-weight: 600;
+  box-shadow: var(--qt-shadow-sm); animation: qt-rise .35s calc(var(--i) * 45ms) var(--qt-ease) both; }
+.rx-pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--qt-dim); flex: none; }
+.rx-pill.up i { background: var(--qt-ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--qt-ok) 60%, transparent); animation: rx-pulse 2.6s calc(var(--i) * 200ms) infinite; }
+.rx-pill.down { color: var(--qt-muted); border-style: dashed; }
+.rx-pill.down i { background: var(--qt-bad); }
+.rx-pill code { font: 12px var(--qt-mono); color: var(--qt-muted); }
+.rx-pill .qt-btn.sm { padding: 1px 9px; font-size: 12px; min-height: 0; margin-left: 2px; }
+@keyframes rx-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--qt-ok) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+
+.rx-sess { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; background: var(--qt-accent); color: var(--qt-on-accent); border: var(--qt-border); border-radius: var(--qt-r-sm);
+  box-shadow: var(--qt-shadow-sm); font-size: 13px; animation: rx-pop .5s calc(var(--i) * 70ms) var(--qt-spring) both; }
+.rx-sess em { font: 700 10px var(--qt-mono); background: var(--qt-ink); color: var(--qt-warn); padding: 1px 5px; border-radius: 4px; font-style: normal; }
+.rx-wave { width: 14px; height: 10px; flex: none; background: linear-gradient(currentColor 0 0) 0 100%/3px 40% no-repeat, linear-gradient(currentColor 0 0) 5px 100%/3px 70% no-repeat, linear-gradient(currentColor 0 0) 10px 100%/3px 100% no-repeat; animation: rx-bars 1.2s ease-in-out infinite; }
+@keyframes rx-bars { 50% { background-size: 3px 90%, 3px 30%, 3px 60%; } }
+@keyframes rx-pop { from { opacity: .001; transform: scale(.6) rotate(-6deg); } }
+
+.rx-d { display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; padding: 3px 9px; border-radius: 8px; background: var(--qt-well); color: var(--qt-muted); animation: qt-rise .3s calc(var(--i) * 40ms + 120ms) var(--qt-ease) both; }
+.rx-d.on { color: var(--qt-fg); }
+.rx-d small { font-size: 11px; color: var(--qt-dim); }
+.rx-d.on small { color: var(--qt-ok); }
+body:not([data-tool="home"]) .rx { display: none; }
+
+@media (max-width: 600px) { .rx { padding: 12px; } .rx-pill { font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .rx, .rx *, .rx *::before, .rx *::after { animation: none !important; transition: none !important; }
+}
+
+/* Game mode card (game.js) */
+.gm { display: flex; align-items: center; gap: 14px; margin: 0 0 22px; padding: 12px 16px; animation: qt-rise .45s .08s var(--qt-ease) both; --gm: var(--qt-dim); }
+.gm[data-on="1"] { --gm: var(--qt-party); background: color-mix(in srgb, var(--qt-party) 12%, var(--qt-card)); }
+.gm-ic { color: var(--gm); flex: none; transition: color .4s; display: grid; }
+.gm[data-on="1"] .gm-ic svg { animation: gm-wiggle 2.4s var(--qt-spring) infinite; }
+.gm[data-on="1"] .gm-b1 { animation: gm-press 1.2s infinite; }
+.gm[data-on="1"] .gm-b2 { animation: gm-press 1.2s .6s infinite; }
+.gm-txt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.gm-txt b { font-size: 17px; }
+.gm-sum { font-size: 13px; }
+.gm-seg { position: relative; display: grid; grid-template-columns: repeat(3, 58px); background: var(--qt-well); border: var(--qt-border); border-radius: 999px; padding: 3px; flex: none; }
+.gm-seg button { all: unset; position: relative; z-index: 1; text-align: center; font: 700 13px var(--qt-font); padding: 6px 0; border-radius: 999px; cursor: pointer; color: var(--qt-muted); transition: color .25s; }
+.gm-seg button[aria-checked="true"] { color: var(--qt-on-accent); }
+.gm-seg button:focus-visible { outline: 2.5px solid var(--qt-accent); outline-offset: 2px; }
+.gm-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: 58px; border-radius: 999px; background: var(--qt-accent); border: 2px solid var(--qt-ink);
+  transform: translateX(calc(var(--gm-i, 0) * 58px)); transition: transform .42s var(--qt-spring); }
+.gm[data-on="1"] .gm-thumb { background: var(--qt-party); }
+.gm.gm-flip { animation: gm-flip .55s var(--qt-spring); }
+@keyframes gm-wiggle { 0%, 80%, 100% { transform: none; } 85% { transform: rotate(-9deg); } 92% { transform: rotate(7deg); } }
+@keyframes gm-press { 0%, 100% { transform: none; } 50% { transform: translateY(1px); opacity: .55; } }
+@keyframes gm-flip { 35% { transform: scale(1.02, .94); } 70% { transform: scale(.99, 1.03); } }
+body:not([data-tool="home"]) .gm { display: none; }
+@media (max-width: 600px) { .gm { flex-wrap: wrap; } .gm-seg { width: 100%; grid-template-columns: repeat(3, 1fr); } .gm-thumb { width: calc((100% - 6px) / 3); transform: translateX(calc(var(--gm-i, 0) * 100%)); } }
+@media (prefers-reduced-motion: reduce) { .gm, .gm *, .gm-thumb { animation: none !important; transition: none !important; } }
+
+/* "Show me" from What's new: the card it points at gives one squashy hop and a glow */
+.l40-ping { animation: l40-ping .8s var(--qt-spring) both !important; }
+@keyframes l40-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--qt-accent) 70%, transparent), var(--qt-shadow); } 30% { transform: scale(1.015, .985); } 60% { transform: scale(.995, 1.01); box-shadow: 0 0 0 10px transparent, var(--qt-shadow); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .l40-ping { animation: none !important; } }
+/* a session that ends shrinks away instead of vanishing */
+.rx-sess.rx-out { animation: rx-out .4s var(--qt-ease) both; pointer-events: none; }
+@keyframes rx-out { to { opacity: 0; transform: scale(.7) rotate(4deg); filter: blur(1px); } }
