@@ -22,13 +22,13 @@ TOOLS = {
     "suite": ["screens", "tray-menu.png", "tests/run_all.ps1", "defaults/qtopen.ini", "defaults/QTOpen.exe", "start.bat", "make-shortcut.bat",
               ],   # kit/ (Toolkit) and the remote icon ship: app.py imports kit and lists Remote
     "daily": ["docs", "tests", "start.bat", "make-shortcut.bat"],
-    "beam": ["beam.json", "tests", "README.txt", "start.bat", "make-shortcut.bat", "data", "inbox"],
+    "beam": ["beam.json", "tests", "README.txt", "start.bat", "make-shortcut.bat", "data", "inbox", "backup-preview.png"],
     "launcher": ["data", "tests", "README.txt", "start.bat", "make-shortcut.bat"],
     "volt": ["tests", "README.txt", "CHANGELOG.txt", "start.bat", "downloads", "*.json"],
     "burrow": ["tests", "start.bat", "make-shortcut.bat"],
     "lens-pc": ["tests", "*.mp4", "start.bat", "make-shortcut.bat", "data"],
     "soundboard": ["config.json", "sounds/*", "CHANGES.txt", "run.bat", "requirements.txt"],
-    "remote": ["tests", "start.bat"],
+    "remote": ["tests", "start.bat", "laptop-access"],
     "party": ["tests", "start.bat"],
     "space-manager": ["tests", "README.md", "SpaceCore.ps1", "SpaceManager.ps1", "Space Manager (classic).bat", "start.bat", "make-shortcut.bat"],
 }

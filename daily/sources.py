@@ -48,10 +48,24 @@ def day_start(ts=None, back=0):
     return time.mktime((t.tm_year, t.tm_mon, t.tm_mday - back, 0, 0, 0, 0, 0, -1))
 
 
+def _listening(port, wait=0.3):
+    """On Windows a connect to a closed localhost port takes ~2 s (it retries the SYN), so a tool that's off
+    cost every page load 2 s. A listening local port accepts in well under a millisecond: give it 0.3 s."""
+    import socket
+    try:
+        socket.create_connection(("127.0.0.1", port), wait).close()
+        return True
+    except OSError:
+        return False
+
+
 def get(tool, path, timeout=2.5, raw=False):
     port = PORTS[tool]
+    if not _listening(port):
+        raise ConnectionRefusedError(f"{tool} is off")
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"Accept": "application/json"})
-    with OPENER.open(req, timeout=timeout) as r:
+    r = OPENER.open(req, timeout=timeout)
+    with r:
         data = r.read()
         return (data, r.headers.get("Content-Type", "application/octet-stream")) if raw else json.loads(data or b"null")
 

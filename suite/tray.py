@@ -340,6 +340,12 @@ class Tray:
             sh32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(n))
 
     def balloon(self, title, msg, warn=False):
+        try:   # game mode: keep it for the summary after the game (gamemode.py)
+            import gamemode
+            if gamemode.hold(title, msg):
+                return
+        except ImportError:
+            pass
         n = self.nid(NIF_INFO)
         n.szInfoTitle = title[:63]
         n.szInfo = msg[:255]
@@ -410,6 +416,14 @@ class Tray:
             ("stopall", None), disabled=not n_on)
         add(root, {"sep": True})
         add(root, {"text": "Settings", "glyph": "⚙", "accent": SUITE}, ("jump", "settings"))
+        try:   # game mode: Auto -> On -> Off (gamemode.py)
+            import gamemode
+            gs = gamemode.status()
+            nxt = {"auto": "on", "on": "off", "off": "auto"}[gs["mode"]]
+            add(root, {"text": "Game mode", "glyph": "◈", "accent": SUITE, "right": gs["mode"].capitalize() + (" · on now" if gs["active"] and gs["mode"] == "auto" else ""),
+                       "tag": "pop-ups and hotkeys wait while you play"}, ("gamemode", nxt))
+        except Exception:
+            pass
         if auto is not None:
             add(root, {"text": "Start with Windows", "check": bool(auto), "accent": SUITE}, ("autostart", not auto))
         add(root, {"text": "Quit QT Suite", "glyph": "✕", "accent": BAD, "tag": "tools keep running"}, ("quit", None))
@@ -563,6 +577,9 @@ class Tray:
                 ok, msg = kit_actions.run({"type": "kit", "name": arg})
                 if not ok:
                     self.balloon("QT Suite", msg, warn=True)
+            elif what == "gamemode":
+                import gamemode
+                gamemode.set_mode(arg)
             elif what == "autostart":
                 _post(f"/api/autostart/{'on' if arg else 'off'}", timeout=25)
         except Exception as e:
