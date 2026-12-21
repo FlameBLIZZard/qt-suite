@@ -16,3 +16,12 @@ suite/defaults/QTOpen.exe
 .env
 packaging/private-words.txt
 packaging/private-export.json
+
+# Secrets and local config (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+.dev.vars
